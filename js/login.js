@@ -1,6 +1,13 @@
 const authTitle = document.getElementById('authTitle');
+const authContainer = document.querySelector('.login-container');
+const authDivider = document.getElementById('authDivider');
+const googleAuthBtn = document.getElementById('googleAuthBtn');
+const stepDescription = document.getElementById('stepDescription');
 const usernameGroup = document.getElementById('usernameGroup');
 const regUsername = document.getElementById('regUsername');
+const emailGroup = document.getElementById('emailGroup');
+const email = document.getElementById('email');
+const passwordGroup = document.getElementById('passwordGroup');
 const passwordConfirmGroup = document.getElementById('passwordConfirmGroup');
 const passwordConfirm = document.getElementById('passwordConfirm');
 
@@ -11,55 +18,81 @@ const eyeClosed = togglePassword.querySelector('.eye-closed');
 const eyeOpen = togglePassword.querySelector('.eye-open');
 
 const submitBtn = document.getElementById('submitBtn');
+const forgotArea = document.getElementById('forgotArea');
 const forgotPwd = document.getElementById('forgotPwd');
+const backStepBtn = document.getElementById('backStepBtn');
 
 const navText = document.getElementById('navText');
 const toggleModeBtn = document.getElementById('toggleModeBtn');
 const googleBtnText = document.getElementById('googleBtnText');
 
-let isLoginMode = true;
+let authMode = 'login';
 
-// ログイン・新規登録の切り替え
-function setAuthMode(loginMode) {
-    isLoginMode = loginMode;
+// 入力欄の表示・非表示
+function setField(group, input, visible) {
+    group.classList.toggle('hidden', !visible);
+    input.disabled = !visible;
+    input.required = visible;
+}
 
-    authTitle.textContent = isLoginMode ? 'ログイン' : '新規登録';
-    usernameGroup.classList.toggle('hidden', isLoginMode);
-    regUsername.required = !isLoginMode;
-    regUsername.disabled = isLoginMode;
+// ログイン・新規登録の状態を切り替える
+function setAuthMode(mode) {
+    authMode = mode;
 
-    passwordConfirmGroup.classList.toggle('hidden', isLoginMode);
-    passwordConfirm.required = !isLoginMode;
-    passwordConfirm.disabled = isLoginMode;
+    const isLogin = mode === 'login';
+    const isStep1 = mode === 'register-step1';
+    const isStep2 = mode === 'register-step2';
 
-    forgotPwd.parentElement.classList.toggle('hidden', !isLoginMode);
+    authContainer.dataset.mode = mode;
+    authTitle.textContent = isLogin ? 'ログイン' : '新規登録';
 
-    password.value = '';
-    passwordConfirm.value = '';
+    setField(usernameGroup, regUsername, isStep1);
+    setField(emailGroup, email, isLogin || isStep1);
+    setField(passwordGroup, password, isLogin || isStep2);
+    setField(passwordConfirmGroup, passwordConfirm, isStep2);
+
+    googleAuthBtn.classList.toggle('hidden', isStep2);
+    authDivider.classList.toggle('hidden', isStep2);
+    forgotArea.classList.toggle('hidden', !isLogin);
+    stepDescription.classList.toggle('hidden', !isStep2);
+    backStepBtn.classList.toggle('hidden', !isStep2);
+
+    googleBtnText.textContent = isLogin
+        ? 'Googleで続ける'
+        : 'Googleで登録';
+    submitBtn.textContent = isLogin
+        ? 'ログイン'
+        : isStep1
+            ? '次へ'
+            : 'アカウントを作成';
+    navText.textContent = isLogin
+        ? 'アカウントをお持ちでない方は'
+        : 'すでにアカウントをお持ちの方は';
+    toggleModeBtn.textContent = isLogin ? '新規登録' : 'ログイン';
+    password.autocomplete = isLogin ? 'current-password' : 'new-password';
+
     passwordConfirm.setCustomValidity('');
     password.type = 'password';
     eyeClosed.classList.remove('hidden');
     eyeOpen.classList.add('hidden');
     togglePassword.setAttribute('aria-label', 'パスワードを表示');
-
-    if (isLoginMode) {
-        submitBtn.textContent = 'ログイン';
-        googleBtnText.textContent = 'Googleで続ける';
-        navText.textContent = 'アカウントをお持ちでない方は';
-        toggleModeBtn.textContent = '新規登録';
-        password.autocomplete = 'current-password';
-    } else {
-        submitBtn.textContent = 'アカウントを作成';
-        googleBtnText.textContent = 'Googleで登録';
-        navText.textContent = 'すでにアカウントをお持ちの方は';
-        toggleModeBtn.textContent = 'ログイン';
-        password.autocomplete = 'new-password';
-    }
 }
 
 // 下部の切り替え
 toggleModeBtn.addEventListener('click', function () {
-    setAuthMode(!isLoginMode);
+    password.value = '';
+    passwordConfirm.value = '';
+
+    if (authMode === 'login') {
+        setAuthMode('register-step1');
+    } else {
+        setAuthMode('login');
+    }
+});
+
+// 新規登録の入力画面に戻る
+backStepBtn.addEventListener('click', function () {
+    setAuthMode('register-step1');
 });
 
 // パスワードの表示・非表示
@@ -77,6 +110,14 @@ togglePassword.addEventListener('click', function () {
     }
 });
 
+regUsername.addEventListener('input', function () {
+    regUsername.setCustomValidity('');
+});
+
+password.addEventListener('input', function () {
+    passwordConfirm.setCustomValidity('');
+});
+
 passwordConfirm.addEventListener('input', function () {
     passwordConfirm.setCustomValidity('');
 });
@@ -85,12 +126,53 @@ passwordConfirm.addEventListener('input', function () {
 emailForm.addEventListener('submit', function (e) {
     e.preventDefault();
 
-    if (!isLoginMode && password.value !== passwordConfirm.value) {
-        passwordConfirm.setCustomValidity('パスワードが一致しません。');
-        passwordConfirm.reportValidity();
+    if (authMode === 'register-step1') {
+        if (regUsername.value.trim() === '') {
+            regUsername.setCustomValidity('ニックネームを入力してください。');
+            regUsername.reportValidity();
+            return;
+        }
+
+        regUsername.setCustomValidity('');
+        if (!email.checkValidity()) {
+            email.reportValidity();
+            return;
+        }
+
+        setAuthMode('register-step2');
+        password.focus();
         return;
     }
 
+    if (authMode === 'register-step2') {
+        if (!password.checkValidity()) {
+            password.reportValidity();
+            return;
+        }
+
+        if (!passwordConfirm.checkValidity()) {
+            passwordConfirm.reportValidity();
+            return;
+        }
+
+        if (password.value !== passwordConfirm.value) {
+            passwordConfirm.setCustomValidity('パスワードが一致しません。');
+            passwordConfirm.reportValidity();
+            return;
+        }
+    } else {
+        if (!email.checkValidity()) {
+            email.reportValidity();
+            return;
+        }
+
+        if (!password.checkValidity()) {
+            password.reportValidity();
+            return;
+        }
+    }
+
+    // プロトタイプ用
     window.location.href = './index.html';
 });
 
@@ -100,4 +182,4 @@ forgotPwd.addEventListener('click', function (e) {
 });
 
 // 初期表示
-setAuthMode(true);
+setAuthMode('login');

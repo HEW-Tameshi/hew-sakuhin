@@ -19,6 +19,9 @@
 
         <div class="login-container">
             <h2 id="authTitle">ログイン</h2>
+            <p id="stepDescription" class="step-description hidden">
+                パスワードを設定してください。
+            </p>
 
             <!-- その他のログイン方法 -->
             <button type="button" class="auth-btn btn-google" id="googleAuthBtn">
@@ -31,24 +34,24 @@
                 <span id="googleBtnText">Googleで続ける</span>
             </button>
 
-            <div class="auth-divider">
+            <div class="auth-divider" id="authDivider">
                 <span>または</span>
             </div>
 
             <!-- メールアドレスでログイン -->
             <div id="emailFormArea" class="form-area">
-                <form id="emailForm">
+                <form id="emailForm" novalidate>
                     <div id="usernameGroup" class="form-group hidden">
                         <label for="regUsername">ニックネーム</label>
                         <input type="text" id="regUsername" placeholder="ニックネームを入力" maxlength="30" autocomplete="nickname" disabled>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group" id="emailGroup">
                         <label for="email">メールアドレス</label>
                         <input type="email" id="email" placeholder="example@email.com" autocomplete="email" required>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group" id="passwordGroup">
                         <label for="password">パスワード</label>
                         <div class="password-wrapper">
                             <input type="password" id="password" placeholder="パスワードを入力" autocomplete="current-password" required>
@@ -69,11 +72,14 @@
                         <input type="password" id="passwordConfirm" placeholder="パスワードをもう一度入力" autocomplete="new-password" disabled>
                     </div>
 
-                    <div class="forgot-area">
+                    <div class="forgot-area" id="forgotArea">
                         <a href="#" class="forgot-password" id="forgotPwd">パスワードをお忘れですか？</a>
                     </div>
 
                     <button type="submit" class="auth-btn btn-email" id="submitBtn">ログイン</button>
+                    <button type="button" id="backStepBtn" class="back-step hidden">
+                        戻る
+                    </button>
                 </form>
             </div>
         </div>
