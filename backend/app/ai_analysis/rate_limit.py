@@ -43,8 +43,8 @@ class SlidingWindowRateLimiter:
         self._daily_user_counts: dict[tuple[str, int], int] = defaultdict(int)
         # サーバー全体の日次利用回数: YYYY-MM-DD -> 回数
         self._daily_global_counts: dict[str, int] = defaultdict(int)
-        # 会話分析キャッシュ: (matching_id, user_id) -> (latest_message_id, 結果dict)
-        self._conversation_cache: dict[tuple[int, int], tuple[int, dict]] = {}
+        # 会話分析キャッシュ: (matching_id, user_id, provider) -> (latest_message_id, 結果dict)
+        self._conversation_cache: dict[tuple[int, int, str], tuple[int, dict]] = {}
         self._lock = Lock()
 
     @staticmethod
@@ -114,12 +114,13 @@ class SlidingWindowRateLimiter:
         matching_id: int,
         user_id: int,
         latest_message_id: int,
+        provider: str = "gemini",
     ) -> dict | None:
         """
-        同一マッチング・同一ユーザー・同一最新メッセージIDに対するキャッシュがあれば複製して返す。
+        同一マッチング・同一ユーザー・同一プロバイダー・同一最新メッセージIDに対するキャッシュがあれば複製して返す。
         """
         with self._lock:
-            cached = self._conversation_cache.get((matching_id, user_id))
+            cached = self._conversation_cache.get((matching_id, user_id, provider))
             if cached is None:
                 return None
             cached_msg_id, payload = cached
@@ -133,10 +134,11 @@ class SlidingWindowRateLimiter:
         user_id: int,
         latest_message_id: int,
         payload: dict,
+        provider: str = "gemini",
     ) -> None:
-        """会話分析結果をキャッシュへ保存する。"""
+        """会話分析結果をプロバイダー別にキャッシュへ保存する。"""
         with self._lock:
-            self._conversation_cache[(matching_id, user_id)] = (
+            self._conversation_cache[(matching_id, user_id, provider)] = (
                 latest_message_id,
                 deepcopy(payload),
             )

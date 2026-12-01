@@ -24,6 +24,7 @@ class LetterRiskAnalysisResponse(BaseModel):
     risk_level: int = Field(..., ge=1, le=3, description="1:低リスク / 2:中リスク / 3:高リスク")
     risk_reason: str | None = None
     analyzed_at: datetime
+    provider: str = Field(default="gemini", description="分析に使用したAIプロバイダー（gemini / openai）")
     points_consumed: int = Field(default=0, ge=0, description="サブスク枠超過時に消費したポイント数")
     cached: bool = Field(default=False, description="キャッシュから返却された場合はTrue")
 
@@ -58,6 +59,7 @@ class ConversationAnalysisResponse(BaseModel):
     personality_type: str
     personality_description: str
     title_badge: str
+    provider: str = Field(default="gemini", description="分析に使用したAIプロバイダー（gemini / openai）")
     points_consumed: int = Field(default=0, ge=0, description="サブスク枠超過時に消費したポイント数")
     cached: bool = Field(default=False, description="キャッシュから返却された場合はTrue")
 
@@ -93,6 +95,11 @@ class AIUsageStatusResponse(BaseModel):
     """
 
     ai_enabled: bool
+    default_provider: str = Field(default="gemini", description="既定のAIプロバイダー（gemini / openai）")
+    configured_providers: list[str] = Field(
+        default_factory=list,
+        description="APIキーが設定済みのプロバイダー一覧",
+    )
     plan: str = Field(..., description="'premium'（サブスク加入中）または 'free'（無料会員）")
     is_penalized: bool = Field(..., description="ペナルティによりAI分析が制限されている場合はTrue")
     penalty_reason: str | None = Field(default=None, description="制限中のペナルティ理由")

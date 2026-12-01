@@ -336,3 +336,24 @@ class MessageResponse(BaseModel):
     """完了メッセージ返却用の共通レスポンススキーマ"""
 
     message: str
+
+
+class PublicUserProfileResponse(BaseModel):
+    """
+    他ユーザーの公開プロフィール取得API（GET /api/users/{user_code}）のレスポンススキーマ
+    ※メールアドレスや所持ポイントなどの非公開情報は含めない。
+    """
+
+    user_code: str
+    profile_id: int
+    nickname: str
+    profile_image: str | None = None
+    introduction: str | None = None
+    delivery_rank_id: int | None = None
+    delivery_rank_name: str | None = None
+    review_count: int = 0
+    average_rating: float | None = None
+    active_letter_count: int = 0
+    trust_score: int = 100
+    trust_level: str = "good"
+    is_banned: bool = False

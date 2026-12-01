@@ -7,7 +7,7 @@
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -36,6 +36,7 @@ from app.users.schemas import (
     GoogleRegisterRequest,
     MessageResponse,
     PasswordChangeRequest,
+    PublicUserProfileResponse,
     UserLoginRequest,
     UserLoginResponse,
     UserMeResponse,
@@ -44,14 +45,17 @@ from app.users.schemas import (
     UserRegisterResponse,
 )
 from app.users.service import (
+    AvatarUploadError,
     PasswordChangeError,
     UserBannedError,
     authenticate_user,
     authenticate_user_with_google,
     change_user_password,
     delete_user_account,
+    get_public_user_profile,
     register_user,
     register_user_with_google,
+    save_user_avatar,
     set_password_with_google,
     update_user_profile,
 )
@@ -539,3 +543,81 @@ def delete_me(
 
     revoked_token_store.revoke(jti=jti, expires_at=expires_at)
     return MessageResponse(message="アカウントを削除しました")
+
+
+@router.post(
+    "/me/avatar",
+    response_model=UserMeResponse,
+    status_code=status.HTTP_200_OK,
+    summary="プロフィール画像アップロードAPI",
+)
+async def upload_my_avatar(
+    file: UploadFile = File(..., description="プロフィール画像（PNG / JPEG / GIF / WebP・2MB以下）"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    プロフィール画像をアップロードしてサーバーへ保存し、m_profile.profile_image を更新する（HTTP 200）。
+    アップロードされた画像は /uploads/avatars/<filename> で取得できる。
+    """
+    content = await file.read()
+    try:
+        result = save_user_avatar(
+            db=db,
+            user=current_user,
+            content=content,
+        )
+    except AvatarUploadError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="プロフィールが見つかりません",
+        )
+
+    user, profile = result
+    rank = (
+        db.get(MemberRank, profile.delivery_rank_id)
+        if profile.delivery_rank_id is not None
+        else None
+    )
+
+    return UserMeResponse(
+        user_code=user.user_code,
+        profile_id=profile.profile_id,
+        email=user.email,
+        nickname=profile.nickname,
+        profile_image=profile.profile_image,
+        introduction=profile.introduction,
+        user_point=int(user.user_point or 0),
+        delivery_rank_id=profile.delivery_rank_id,
+        delivery_rank_name=rank.rank_name if rank is not None else None,
+    )
+
+
+@router.get(
+    "/{user_code}",
+    response_model=PublicUserProfileResponse,
+    status_code=status.HTTP_200_OK,
+    summary="他ユーザーの公開プロフィール取得API",
+)
+def get_public_profile(
+    user_code: str,
+    db: Session = Depends(get_db),
+):
+    """
+    指定された会員コード（user_code）の公開プロフィールを取得する（認証不要）。
+    ※メールアドレスや所持ポイント等の非公開情報は返さず、ニックネーム・画像・自己紹介・ランク・
+      レビュー評価・出品中件数・品性値のみを返す。
+    """
+    data = get_public_user_profile(db=db, target_user_code=user_code)
+    if data is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="指定されたユーザーが見つかりません",
+        )
+    return PublicUserProfileResponse(**data)

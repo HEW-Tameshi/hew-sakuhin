@@ -659,3 +659,195 @@ def test_auth_ip_rate_limits_for_register_and_login(client):
             },
         )
         assert locked.status_code == 429
+
+
+def test_openai_client_uses_chat_completions_json_mode():
+    """OpenAIクライアントが Chat Completions JSONモードで正しく解析でき、未設定時にエラーを返すこと"""
+    from unittest.mock import MagicMock
+
+    import pytest
+
+    from app.core.config import settings
+    from app.core.openai_client import (
+        OPENAI_CHAT_COMPLETIONS_URL,
+        OpenAIConfigError,
+        generate_json_with_openai,
+    )
+
+    assert settings.openai_model == "gpt-4o-mini"
+
+    with patch.object(settings, "openai_api_key", None):
+        with pytest.raises(OpenAIConfigError):
+            generate_json_with_openai(prompt="テスト")
+
+    mock_http_response = MagicMock()
+    mock_http_response.raise_for_status.return_value = None
+    mock_http_response.json.return_value = {
+        "id": "chatcmpl-test",
+        "choices": [
+            {
+                "message": {
+                    "role": "assistant",
+                    "content": '{"risk_level": 2, "risk_reason": "強いストレス表現があります"}',
+                }
+            }
+        ],
+    }
+
+    with (
+        patch.object(settings, "openai_api_key", "sk-dummy-openai-key"),
+        patch(
+            "app.core.openai_client.httpx.post",
+            return_value=mock_http_response,
+        ) as mock_post,
+    ):
+        result = generate_json_with_openai(
+            prompt="テストプロンプト",
+            system_instruction="システム指示",
+        )
+
+    assert result == {"risk_level": 2, "risk_reason": "強いストレス表現があります"}
+    call_args = mock_post.call_args
+    assert call_args.args[0] == OPENAI_CHAT_COMPLETIONS_URL
+    assert call_args.kwargs["headers"]["Authorization"] == "Bearer sk-dummy-openai-key"
+    assert call_args.kwargs["json"]["model"] == "gpt-4o-mini"
+    assert call_args.kwargs["json"]["response_format"] == {"type": "json_object"}
+
+
+def test_ai_analysis_provider_switching_gemini_and_openai(client, test_session_factory):
+    """
+    Gemini と OpenAI の両プロバイダーをクエリ指定（?provider=）および
+    環境設定（AI_PROVIDER）で自由に切り替え・比較テストできることを検証する。
+    """
+    from app.core.config import settings
+    from app.core.openai_client import OpenAIAPIError, OpenAIConfigError
+
+    users, letter_id, matching_id = _setup_chat_scenario(client, test_session_factory)
+
+    # 1. /api/ai/usage で default_provider と configured_providers が返ること
+    with (
+        patch.object(settings, "ai_provider", "openai"),
+        patch.object(settings, "gemini_api_key", "dummy-gem"),
+        patch.object(settings, "openai_api_key", "dummy-oai"),
+    ):
+        usage = client.get("/api/ai/usage", headers=users["seller"]["headers"])
+        assert usage.status_code == 200
+        assert usage.json()["default_provider"] == "openai"
+        assert set(usage.json()["configured_providers"]) == {"gemini", "openai"}
+
+    # 2. 同じレターに対して ?provider=gemini と ?provider=openai を両方比較実行できること
+    with (
+        patch.object(settings, "ai_free_daily_limit", 10),
+        patch.object(settings, "ai_rate_limit_max_requests", 10),
+        patch(
+            "app.ai_analysis.service.generate_json_with_gemini",
+            return_value={"risk_level": 1, "risk_reason": "Geminiによる判定"},
+        ) as mock_gem,
+        patch(
+            "app.ai_analysis.service.generate_json_with_openai",
+            return_value={"risk_level": 2, "risk_reason": "OpenAIによる判定"},
+        ) as mock_oai,
+    ):
+        res_gem = client.post(
+            f"/api/ai/letters/{letter_id}/analyze?provider=gemini",
+            headers=users["seller"]["headers"],
+        )
+        assert res_gem.status_code == 201
+        assert res_gem.json()["provider"] == "gemini"
+        assert res_gem.json()["risk_reason"] == "Geminiによる判定"
+
+        res_oai = client.post(
+            f"/api/ai/letters/{letter_id}/analyze?provider=openai",
+            headers=users["seller"]["headers"],
+        )
+        assert res_oai.status_code == 201
+        assert res_oai.json()["provider"] == "openai"
+        assert res_oai.json()["risk_reason"] == "OpenAIによる判定"
+
+        assert mock_gem.call_count == 1
+        assert mock_oai.call_count == 1
+
+    # 3. 同じ会話に対して Gemini / OpenAI それぞれ独立して分析＆プロバイダー別キャッシュされること
+    with (
+        patch.object(settings, "ai_free_daily_limit", 10),
+        patch.object(settings, "ai_rate_limit_max_requests", 10),
+        patch(
+            "app.ai_analysis.service.generate_json_with_gemini",
+            return_value={
+                "summary_points": ["Gemini要約"],
+                "overall_evaluation": "良い",
+                "embrace_score": 82,
+                "empathy_score": 85,
+                "logic_score": 78,
+                "personality_type": "Geminiタイプ",
+                "personality_description": "説明G",
+                "title_badge": "共感G",
+            },
+        ) as mock_gem_conv,
+        patch(
+            "app.ai_analysis.service.generate_json_with_openai",
+            return_value={
+                "summary_points": ["OpenAI要約"],
+                "overall_evaluation": "とても良い",
+                "embrace_score": 91,
+                "empathy_score": 93,
+                "logic_score": 88,
+                "personality_type": "OpenAIタイプ",
+                "personality_description": "説明O",
+                "title_badge": "共感O",
+            },
+        ) as mock_oai_conv,
+    ):
+        conv_g = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze?provider=gemini",
+            headers=users["buyer"]["headers"],
+        )
+        assert conv_g.status_code == 200
+        assert conv_g.json()["provider"] == "gemini"
+        assert conv_g.json()["title_badge"] == "共感G"
+
+        # 同じ会話でも ?provider=openai を指定すれば Gemini キャッシュを返さず OpenAI を実行する
+        conv_o = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze?provider=openai",
+            headers=users["buyer"]["headers"],
+        )
+        assert conv_o.status_code == 200
+        assert conv_o.json()["provider"] == "openai"
+        assert conv_o.json()["title_badge"] == "共感O"
+
+        # もう一度 ?provider=openai を呼ぶと OpenAI キャッシュが返る
+        conv_o_cached = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze?provider=openai",
+            headers=users["buyer"]["headers"],
+        )
+        assert conv_o_cached.status_code == 200
+        assert conv_o_cached.json()["cached"] is True
+        assert mock_gem_conv.call_count == 1
+        assert mock_oai_conv.call_count == 1
+
+    # 4. 不正なプロバイダー指定は HTTP 400、OpenAI未設定は 503、OpenAI通信失敗は 502
+    bad_provider = client.post(
+        f"/api/ai/letters/{letter_id}/analyze?provider=unknown",
+        headers=users["seller"]["headers"],
+    )
+    assert bad_provider.status_code == 400
+
+    with patch(
+        "app.ai_analysis.service.generate_json_with_openai",
+        side_effect=OpenAIConfigError("OPENAI_API_KEY未設定"),
+    ):
+        res_503 = client.post(
+            f"/api/ai/letters/{letter_id}/analyze?provider=openai",
+            headers=users["seller"]["headers"],
+        )
+        assert res_503.status_code == 503
+
+    with patch(
+        "app.ai_analysis.service.generate_json_with_openai",
+        side_effect=OpenAIAPIError("OpenAI通信エラー"),
+    ):
+        res_502 = client.post(
+            f"/api/ai/letters/{letter_id}/analyze?provider=openai",
+            headers=users["seller"]["headers"],
+        )
+        assert res_502.status_code == 502

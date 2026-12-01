@@ -31,6 +31,7 @@ from app.ai_analysis.rate_limit import (
 from app.chats.models import Chat, Message
 from app.core.config import settings
 from app.core.gemini_client import generate_json_with_gemini
+from app.core.openai_client import generate_json_with_openai
 from app.penalties.service import (
     ensure_user_not_penalized_for_ai,
     get_active_ai_penalty,
@@ -44,6 +45,37 @@ from app.points.service import (
 from app.post.models import EmotionLetter
 from app.purchases.models import LetterPurchase, Matching
 from app.users.models import User
+
+
+SUPPORTED_AI_PROVIDERS = ("gemini", "openai")
+
+
+def resolve_ai_provider(provider: str | None = None) -> str:
+    """
+    使用するAIプロバイダー（'gemini' または 'openai'）を解決・検証する。
+    クエリ指定（provider）があればそれを優先し、未指定時は settings.ai_provider を使う。
+    """
+    resolved = (provider or settings.ai_provider or "gemini").strip().lower()
+    if resolved not in SUPPORTED_AI_PROVIDERS:
+        raise ValueError("AIプロバイダーは 'gemini' または 'openai' を指定してください")
+    return resolved
+
+
+def _call_ai_json(
+    prompt: str,
+    system_instruction: str,
+    provider: str,
+) -> dict:
+    """指定されたプロバイダー（gemini / openai）のクライアントを呼び出してJSON辞書を返す。"""
+    if provider == "openai":
+        return generate_json_with_openai(
+            prompt=prompt,
+            system_instruction=system_instruction,
+        )
+    return generate_json_with_gemini(
+        prompt=prompt,
+        system_instruction=system_instruction,
+    )
 
 
 def generate_ai_analysis_code() -> str:
@@ -173,8 +205,20 @@ def get_user_ai_usage_status(
     active_penalty = get_active_ai_penalty(db=db, user_id=current_user.user_id)
     balance = get_user_point_balance(db=db, user_id=current_user.user_id)
 
+    configured_providers: list[str] = []
+    if settings.gemini_api_key:
+        configured_providers.append("gemini")
+    if settings.openai_api_key:
+        configured_providers.append("openai")
+
+    default_provider = (settings.ai_provider or "gemini").strip().lower()
+    if default_provider not in SUPPORTED_AI_PROVIDERS:
+        default_provider = "gemini"
+
     return {
         "ai_enabled": settings.ai_analysis_enabled,
+        "default_provider": default_provider,
+        "configured_providers": configured_providers,
         "plan": "premium" if is_premium else "free",
         "is_penalized": active_penalty is not None,
         "penalty_reason": active_penalty.reason if active_penalty is not None else None,
@@ -193,9 +237,12 @@ def analyze_letter_risk(
     db: Session,
     letter_id: int,
     current_user: User,
-) -> tuple[AiAnalysis, EmotionLetter, bool, int] | None:
-    """指定された感情レター（letter_id）を Gemini API でリスク分析し、t_ai_analysis へ保存する。"""
+    provider: str | None = None,
+) -> tuple[AiAnalysis, EmotionLetter, bool, int, str] | None:
+    """指定された感情レター（letter_id）を指定AIプロバイダー（gemini / openai）でリスク分析し保存する。"""
     try:
+        resolved_provider = resolve_ai_provider(provider)
+
         # 1. 対象レターの検索
         letter = db.scalar(
             select(EmotionLetter).where(EmotionLetter.letter_id == letter_id)
@@ -210,24 +257,25 @@ def analyze_letter_risk(
         # 2-2. ペナルティ確認（制限中の悪質ユーザーはキャッシュ含め利用不可）
         ensure_user_not_penalized_for_ai(db=db, user_id=current_user.user_id)
 
-        # 3. 既に同じ内容で分析済みの場合はキャッシュを返す（Gemini APIの重複消費を防止）
-        latest_analysis = db.scalar(
-            select(AiAnalysis)
-            .where(AiAnalysis.letter_id == letter.letter_id)
-            .order_by(AiAnalysis.ai_analysis_id.desc())
-        )
-        if (
-            latest_analysis is not None
-            and letter.updated_at is not None
-            and latest_analysis.analyzed_at is not None
-            and latest_analysis.analyzed_at >= letter.updated_at
-        ):
-            return latest_analysis, letter, False, 0
+        # 3. プロバイダー明示指定がない場合のみ既存DBキャッシュを返す（明示指定時は比較テスト用に実行）
+        if provider is None:
+            latest_analysis = db.scalar(
+                select(AiAnalysis)
+                .where(AiAnalysis.letter_id == letter.letter_id)
+                .order_by(AiAnalysis.ai_analysis_id.desc())
+            )
+            if (
+                latest_analysis is not None
+                and letter.updated_at is not None
+                and latest_analysis.analyzed_at is not None
+                and latest_analysis.analyzed_at >= letter.updated_at
+            ):
+                return latest_analysis, letter, False, 0, resolved_provider
 
         # 4. 利用制限・日次枠・サブスク超過ポイント残高・短時間連打チェック
         points_to_consume = _prepare_ai_execution(db=db, current_user=current_user)
 
-        # 5. Gemini API によるリスク分析実行（長文入力は安全上限で切り詰め）
+        # 5. 選択されたAIプロバイダーによるリスク分析実行（長文入力は安全上限で切り詰め）
         safe_title = letter.title[:200]
         safe_content = letter.content[: settings.ai_max_conversation_chars]
 
@@ -246,9 +294,10 @@ def analyze_letter_risk(
             f"【内容】\n{safe_content}"
         )
 
-        ai_result = generate_json_with_gemini(
+        ai_result = _call_ai_json(
             prompt=prompt,
             system_instruction=system_instruction,
+            provider=resolved_provider,
         )
 
         risk_level = _clamp_int(ai_result.get("risk_level"), 1, 3, 1)
@@ -272,7 +321,6 @@ def analyze_letter_risk(
         )
         db.add(analysis)
 
-        # サブスク日次枠超過時はポイント消費を同一トランザクションで記録（point_type=7: AI分析追加利用）
         if points_to_consume > 0:
             add_point_history_record(
                 db=db,
@@ -284,10 +332,9 @@ def analyze_letter_risk(
         db.commit()
         db.refresh(analysis)
 
-        # Gemini 実行成功後に日次カウンタ（ユーザー別＆サーバー全体）を加算
         ai_rate_limiter.record_daily_usage(current_user.user_id)
 
-        return analysis, letter, True, points_to_consume
+        return analysis, letter, True, points_to_consume, resolved_provider
 
     except Exception:
         db.rollback()
@@ -319,9 +366,12 @@ def analyze_matching_conversation(
     db: Session,
     matching_id: int,
     current_user: User,
+    provider: str | None = None,
 ) -> dict | None:
-    """指定された取引（matching_id）のチャット会話履歴を Gemini API で分析する。"""
+    """指定された取引（matching_id）のチャット会話履歴を指定AIプロバイダー（gemini / openai）で分析する。"""
     try:
+        resolved_provider = resolve_ai_provider(provider)
+
         row = db.execute(
             select(Matching, EmotionLetter)
             .join(LetterPurchase, Matching.purchase_id == LetterPurchase.purchase_id)
@@ -337,10 +387,8 @@ def analyze_matching_conversation(
         if current_user.user_id not in (matching.seller_id, matching.buyer_id):
             raise PermissionError("この取引の当事者ではないためAI分析を実行できません")
 
-        # ペナルティ確認
         ensure_user_not_penalized_for_ai(db=db, user_id=current_user.user_id)
 
-        # チャットメッセージ取得（キャッシュ判定および分析入力用）
         chat = db.scalar(
             select(Chat).where(Chat.matching_id == matching.matching_id)
         )
@@ -356,21 +404,21 @@ def analyze_matching_conversation(
 
         latest_message_id = messages[-1].message_id if messages else 0
 
-        # 会話キャッシュ確認（最新メッセージIDが同じならリロード連打でもGeminiを呼ばない）
+        # 会話キャッシュ確認（プロバイダー別に保持するため Gemini と OpenAI を並べて比較可能）
         cached_result = ai_rate_limiter.get_cached_conversation(
             matching_id=matching.matching_id,
             user_id=current_user.user_id,
             latest_message_id=latest_message_id,
+            provider=resolved_provider,
         )
         if cached_result is not None:
             cached_result["cached"] = True
             cached_result["points_consumed"] = 0
+            cached_result["provider"] = resolved_provider
             return cached_result
 
-        # 利用制限・日次枠・サブスク超過ポイント残高・短時間連打チェック
         points_to_consume = _prepare_ai_execution(db=db, current_user=current_user)
 
-        # トークン爆弾対策：直近最大N件＆合計最大M文字に切り詰め
         conversation_text = _build_truncated_conversation_text(
             messages=messages,
             current_user_id=current_user.user_id,
@@ -400,9 +448,10 @@ def analyze_matching_conversation(
             "上記のやり取りから、『自分』のコミュニケーション傾向を分析してください。"
         )
 
-        ai_result = generate_json_with_gemini(
+        ai_result = _call_ai_json(
             prompt=prompt,
             system_instruction=system_instruction,
+            provider=resolved_provider,
         )
 
         raw_points = ai_result.get("summary_points")
@@ -411,18 +460,16 @@ def analyze_matching_conversation(
         else:
             summary_points = ["丁寧なコミュニケーションで会話を進めていました"]
 
-        # サブスク日次枠超過時はポイント消費を記録して確定
         if points_to_consume > 0:
             add_point_history_record(
                 db=db,
                 user_id=current_user.user_id,
                 point=-points_to_consume,
-                point_type=7,  # 7: AI分析追加利用
+                point_type=7,
                 related_matching_id=matching.matching_id,
             )
             db.commit()
 
-        # 日次カウンタ加算
         ai_rate_limiter.record_daily_usage(current_user.user_id)
 
         result_payload = {
@@ -444,16 +491,17 @@ def analyze_matching_conversation(
             "title_badge": str(
                 ai_result.get("title_badge") or "寄り添いの達人"
             ).strip(),
+            "provider": resolved_provider,
             "points_consumed": points_to_consume,
             "cached": False,
         }
 
-        # 会話キャッシュへ保存
         ai_rate_limiter.set_cached_conversation(
             matching_id=matching.matching_id,
             user_id=current_user.user_id,
             latest_message_id=latest_message_id,
             payload=result_payload,
+            provider=resolved_provider,
         )
 
         return result_payload

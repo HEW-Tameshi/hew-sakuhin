@@ -3,6 +3,8 @@
 
 【このファイルの役割】
 - PATCH /api/users/me（プロフィール・メール編集・重複拒否409）
+- POST /api/users/me/avatar（プロフィール画像アップロード・形式/サイズ検証・静的配信・旧ファイル削除）
+- GET /api/users/{user_code}（他ユーザーの公開プロフィール取得・非公開項目除外・退会/未存在404）
 - PUT /api/users/me/password（パスワード変更・現在パスワード不一致400・同一パスワード拒否400）
 - PUT /api/users/me/password/google（Google登録会員のパスワード新規設定・別アカウント拒否403）
 - DELETE /api/users/me（退会時の有効サブスク自動解約＆未終了通話の自動クローズ）
@@ -18,6 +20,7 @@ from app.calls.models import Call
 from app.core.google_auth import GoogleUserInfo
 from app.points.models import Subscription
 from app.post.models import EmotionCategory
+from app.users.service import AVATARS_DIR, AVATAR_URL_PREFIX, MAX_AVATAR_BYTES
 
 
 def _register_and_login(client, prefix: str, nickname: str, password: str = "Test1234") -> dict:
@@ -245,3 +248,171 @@ def test_delete_account_cancels_subscription_and_ends_active_call(client, test_s
         assert call is not None
         assert call.ended_at is not None
         assert call.duration is not None
+
+
+def test_upload_profile_avatar_and_static_serving(client):
+    """プロフィール画像アップロード：不正形式400・サイズ超過400・PNG/JPEG保存＆配信・旧ファイル削除"""
+    user = _register_and_login(client, "avatar", "アバターテスト")
+    created_files = []
+
+    try:
+        # 1. 画像ヘッダーではない偽装ファイル（拡張子だけ .png）は HTTP 400
+        bad_res = client.post(
+            "/api/users/me/avatar",
+            headers=user["headers"],
+            files={"file": ("evil.png", b"<html>not an image</html>", "image/png")},
+        )
+        assert bad_res.status_code == 400
+
+        # 2. 2MB超のファイルは HTTP 400
+        oversized_png = b"\x89PNG\r\n\x1a\n" + (b"\x00" * (MAX_AVATAR_BYTES + 1))
+        big_res = client.post(
+            "/api/users/me/avatar",
+            headers=user["headers"],
+            files={"file": ("big.png", oversized_png, "image/png")},
+        )
+        assert big_res.status_code == 400
+
+        # 3. 正常なPNGアップロード（HTTP 200）→ /uploads/avatars/ から配信されること
+        png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
+        ok_png = client.post(
+            "/api/users/me/avatar",
+            headers=user["headers"],
+            files={"file": ("avatar.png", png_bytes, "image/png")},
+        )
+        assert ok_png.status_code == 200
+        first_url = ok_png.json()["profile_image"]
+        assert first_url is not None
+        assert first_url.startswith(AVATAR_URL_PREFIX)
+        assert first_url.endswith(".png")
+
+        first_file = AVATARS_DIR / first_url[len(AVATAR_URL_PREFIX):]
+        created_files.append(first_file)
+        assert first_file.is_file()
+
+        # 静的配信エンドポイントから同じバイナリが取得できること
+        static_res = client.get(first_url)
+        assert static_res.status_code == 200
+        assert static_res.content == png_bytes
+
+        # 4. 2回目のJPEGアップロードで画像が差し替わり、古いPNGファイルが削除されること
+        jpg_bytes = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01"
+        ok_jpg = client.post(
+            "/api/users/me/avatar",
+            headers=user["headers"],
+            files={"file": ("avatar2.jpg", jpg_bytes, "image/jpeg")},
+        )
+        assert ok_jpg.status_code == 200
+        second_url = ok_jpg.json()["profile_image"]
+        assert second_url is not None
+        assert second_url.startswith(AVATAR_URL_PREFIX)
+        assert second_url.endswith(".jpg")
+        assert second_url != first_url
+
+        second_file = AVATARS_DIR / second_url[len(AVATAR_URL_PREFIX):]
+        created_files.append(second_file)
+        assert second_file.is_file()
+        assert not first_file.exists()
+
+        static_res2 = client.get(second_url)
+        assert static_res2.status_code == 200
+        assert static_res2.content == jpg_bytes
+    finally:
+        for path in created_files:
+            if path.is_file():
+                path.unlink()
+
+
+def test_get_public_user_profile(client, test_session_factory):
+    """他ユーザーの公開プロフィール取得：公開情報・集計値返却・非公開情報除外・未存在/退会404"""
+    seller = _register_and_login(client, "pub_s", "公開プロフ出品者")
+    buyer = _register_and_login(client, "pub_b", "公開プロフ購入者")
+
+    with test_session_factory() as db:
+        cat = db.scalar(
+            select(EmotionCategory).where(EmotionCategory.category_code == "E01")
+        )
+        if cat is None:
+            db.add(EmotionCategory(category_code="E01", category_name="喜"))
+            db.commit()
+
+    # 出品者のプロフィールを設定
+    patch_res = client.patch(
+        "/api/users/me",
+        headers=seller["headers"],
+        json={
+            "nickname": "ひつじ便スタッフ",
+            "profile_image": "/uploads/avatars/sample.png",
+            "introduction": "ゆっくりお話を聞きます。",
+        },
+    )
+    assert patch_res.status_code == 200
+
+    # 感情レターを2件出品（1件は出品中のまま、1件は購入→取引完了→レビュー5）
+    post_payload = {
+        "title": "公開プロフテスト出品",
+        "content": "テスト本文",
+        "category": "日常・雑談",
+        "time": 15,
+        "point": 100,
+        "emotion": "joy",
+        "call": "no",
+        "express": "no",
+    }
+    res_l1 = client.post("/api/posts", headers=seller["headers"], json=post_payload)
+    assert res_l1.status_code == 201
+    res_l2 = client.post("/api/posts", headers=seller["headers"], json=post_payload)
+    assert res_l2.status_code == 201
+    letter_to_buy = res_l2.json()["letter_id"]
+
+    # 購入者にチャージ→購入→完了→レビュー投稿
+    assert client.post(
+        "/api/points/charge",
+        headers=buyer["headers"],
+        json={"points": 500, "payment_method": 1},
+    ).status_code == 201
+
+    matching_id = client.post(
+        "/api/purchases",
+        headers=buyer["headers"],
+        json={"letter_id": letter_to_buy},
+    ).json()["matching_id"]
+
+    assert client.patch(
+        f"/api/purchases/matchings/{matching_id}/status",
+        headers=buyer["headers"],
+        json={"status": 2},
+    ).status_code == 200
+
+    assert client.post(
+        "/api/reviews",
+        headers=buyer["headers"],
+        json={"matching_id": matching_id, "rating": 5, "comment": "とても丁寧でした"},
+    ).status_code == 201
+
+    # 1. 未認証でも GET /api/users/{user_code} で公開プロフィールが取得できること
+    pub_res = client.get(f"/api/users/{seller['user_code']}")
+    assert pub_res.status_code == 200
+    data = pub_res.json()
+
+    assert data["user_code"] == seller["user_code"]
+    assert data["nickname"] == "ひつじ便スタッフ"
+    assert data["profile_image"] == "/uploads/avatars/sample.png"
+    assert data["introduction"] == "ゆっくりお話を聞きます。"
+    assert data["review_count"] == 1
+    assert data["average_rating"] == 5.0
+    assert data["active_letter_count"] == 1
+    assert data["trust_score"] == 100
+    assert data["trust_level"] == "good"
+    assert data["is_banned"] is False
+
+    # 非公開情報が含まれていないこと
+    assert "email" not in data
+    assert "user_point" not in data
+
+    # 2. 存在しない user_code は HTTP 404
+    assert client.get("/api/users/M000000").status_code == 404
+
+    # 3. 退会済みユーザーは HTTP 404
+    assert client.delete("/api/users/me", headers=seller["headers"]).status_code == 200
+    assert client.get(f"/api/users/{seller['user_code']}").status_code == 404

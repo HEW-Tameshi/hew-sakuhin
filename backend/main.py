@@ -7,8 +7,11 @@ FastAPI アプリケーションの起動エントリーポイント（main.py�
 - サーバーの稼働確認用エンドポイント（/ と /health）を提供する。
 """
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.ai_analysis.router import router as ai_analysis_router
 from app.calls.router import router as calls_router
@@ -51,6 +54,11 @@ app.include_router(points_router)
 app.include_router(notifications_router)
 app.include_router(ranks_router)
 app.include_router(penalties_router)
+
+# アップロード済みプロフィール画像等を /uploads 配下で静的配信する
+UPLOADS_DIR = Path(__file__).resolve().parent / "uploads"
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 
 @app.get("/")

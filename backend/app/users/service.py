@@ -8,21 +8,30 @@
 """
 
 from datetime import date, datetime, timezone
+from pathlib import Path
 import secrets
 import string
 
 from pwdlib import PasswordHash
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.calls.models import Call
 from app.core.account_status import is_user_banned, is_user_deleted
+from app.penalties.service import get_public_user_trust_status
 from app.points.models import Subscription
 from app.post.models import EmotionLetter
 from app.purchases.models import LetterPurchase, Matching
-from app.users.models import Profile, User
+from app.reviews.models import Review
+from app.users.models import MemberRank, Profile, User
 
 password_hash = PasswordHash.recommended()
+
+# プロフィール画像の保存先とアップロード制限（最大2MB）
+BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
+AVATARS_DIR = BACKEND_DIR / "uploads" / "avatars"
+AVATAR_URL_PREFIX = "/uploads/avatars/"
+MAX_AVATAR_BYTES = 2 * 1024 * 1024  # 2MB
 
 
 class PasswordChangeError(ValueError):
@@ -32,6 +41,11 @@ class PasswordChangeError(ValueError):
 
 class UserBannedError(PermissionError):
     """BAN済み（t_penalty.penalty_type == 4）アカウントによるログイン試行時の例外"""
+    pass
+
+
+class AvatarUploadError(ValueError):
+    """プロフィール画像の形式不正・サイズ超過などの業務エラー"""
     pass
 
 
@@ -366,3 +380,156 @@ def delete_user_account(
         profile.nickname = "退会済みユーザー"
         profile.profile_image = None
         profile.introduction = None
+
+
+def _detect_image_extension(content: bytes) -> str | None:
+    """
+    アップロードされたバイナリ先頭のマジックバイトから安全な画像拡張子を判定する。
+    拡張子偽装（HTMLやスクリプトのアップロード）を防ぐため、実際のバイナリヘッダーを確認する。
+    """
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if content.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    if len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return ".webp"
+    return None
+
+
+def _remove_local_avatar_if_exists(profile_image_path: str | None) -> None:
+    """以前アップロードされたローカル画像（/uploads/avatars/...）が存在すれば安全に削除する。"""
+    if not profile_image_path or not profile_image_path.startswith(AVATAR_URL_PREFIX):
+        return
+    filename = profile_image_path[len(AVATAR_URL_PREFIX):]
+    if not filename or "/" in filename or "\\" in filename or ".." in filename:
+        return
+    target_path = (AVATARS_DIR / filename).resolve()
+    try:
+        target_path.relative_to(AVATARS_DIR.resolve())
+        if target_path.is_file():
+            target_path.unlink()
+    except (ValueError, OSError):
+        pass
+
+
+def save_user_avatar(
+    db: Session,
+    user: User,
+    content: bytes,
+) -> tuple[User, Profile] | None:
+    """
+    プロフィール画像ファイルを検証して backend/uploads/avatars/ へ保存し、
+    m_profile.profile_image に公開パス（/uploads/avatars/...）を記録する。
+    """
+    if not content:
+        raise AvatarUploadError("画像ファイルが空です")
+    if len(content) > MAX_AVATAR_BYTES:
+        raise AvatarUploadError("画像サイズは2MB以下にしてください")
+
+    ext = _detect_image_extension(content)
+    if ext is None:
+        raise AvatarUploadError(
+            "対応している画像形式は PNG / JPEG / GIF / WebP のみです"
+        )
+
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.user_id))
+    if profile is None:
+        return None
+
+    AVATARS_DIR.mkdir(parents=True, exist_ok=True)
+    filename = f"{user.user_code}_{secrets.token_hex(8)}{ext}"
+    file_path = AVATARS_DIR / filename
+    old_image = profile.profile_image
+
+    try:
+        file_path.write_bytes(content)
+        profile.profile_image = f"{AVATAR_URL_PREFIX}{filename}"
+        db.commit()
+        db.refresh(user)
+        db.refresh(profile)
+    except Exception:
+        db.rollback()
+        if file_path.is_file():
+            try:
+                file_path.unlink()
+            except OSError:
+                pass
+        raise
+
+    # DB更新成功後に古いローカル画像ファイルを削除
+    _remove_local_avatar_if_exists(old_image)
+    return user, profile
+
+
+def get_public_user_profile(
+    db: Session,
+    target_user_code: str,
+) -> dict | None:
+    """
+    指定ユーザー（user_code）の公開プロフィール情報を取得する。
+    ※メールアドレス・所持ポイントなどの非公開情報は返さない。退会済み・未存在は None。
+    """
+    row = db.execute(
+        select(User, Profile)
+        .join(Profile, User.user_id == Profile.user_id)
+        .where(User.user_code == target_user_code)
+    ).first()
+    if row is None:
+        return None
+
+    target_user, profile = row
+    if is_user_deleted(target_user):
+        return None
+
+    rank = (
+        db.get(MemberRank, profile.delivery_rank_id)
+        if profile.delivery_rank_id is not None
+        else None
+    )
+
+    review_ratings = list(
+        db.scalars(
+            select(Review.rating).where(Review.reviewee_id == target_user.user_id)
+        ).all()
+    )
+    review_count = len(review_ratings)
+    average_rating = (
+        round(sum(review_ratings) / review_count, 1) if review_count > 0 else None
+    )
+
+    active_letter_count = int(
+        db.scalar(
+            select(func.count(EmotionLetter.letter_id)).where(
+                EmotionLetter.seller_id == target_user.user_id,
+                EmotionLetter.status == 1,
+            )
+        )
+        or 0
+    )
+
+    trust_info = get_public_user_trust_status(
+        db=db,
+        target_user_code=target_user.user_code,
+    ) or {
+        "trust_score": 100,
+        "trust_level": "good",
+        "is_banned": False,
+    }
+
+    return {
+        "user_code": target_user.user_code,
+        "profile_id": profile.profile_id,
+        "nickname": profile.nickname,
+        "profile_image": profile.profile_image,
+        "introduction": profile.introduction,
+        "delivery_rank_id": profile.delivery_rank_id,
+        "delivery_rank_name": rank.rank_name if rank is not None else None,
+        "review_count": review_count,
+        "average_rating": average_rating,
+        "active_letter_count": active_letter_count,
+        "trust_score": trust_info["trust_score"],
+        "trust_level": trust_info["trust_level"],
+        "is_banned": trust_info["is_banned"],
+    }

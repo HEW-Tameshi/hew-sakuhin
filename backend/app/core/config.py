@@ -28,11 +28,20 @@ class Settings(BaseSettings):
     # Google認証（Google Identity Services）のクライアントID（任意）
     google_client_id: str | None = None
 
+    # AI分析で使用する既定プロバイダー（"gemini" または "openai"）
+    ai_provider: str = "gemini"
+
     # AI分析機能で使用する Gemini API キー（.envのGEMINI_API_KEYから読み込む）
     gemini_api_key: str | None = None
 
     # 使用する Gemini モデル名（デフォルト: gemini-4-hydrogen）
     gemini_model: str = "gemini-4-hydrogen"
+
+    # AI分析機能で使用する OpenAI API キー（.envのOPENAI_API_KEYから読み込む）
+    openai_api_key: str | None = None
+
+    # 使用する OpenAI モデル名（デフォルト: gpt-4o-mini）
+    openai_model: str = "gpt-4o-mini"
 
     # AI分析の緊急停止スイッチ（False にすると全AI分析APIが 503 で停止）
     ai_analysis_enabled: bool = True
