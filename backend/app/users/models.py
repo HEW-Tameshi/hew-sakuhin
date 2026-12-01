@@ -2,14 +2,11 @@
 会員機能 DBテーブル定義（ORMモデル）モジュール（app/users/models.py）
 
 【このファイルの役割】
-- SQLAlchemy を用いて、会員機能に関わる以下の4つのDBテーブルをPythonクラスとして定義する。
-  1. m_member_rank   （会員ランクマスタ）
-  2. m_user          （ユーザーマスタ）
-  3. m_profile       （プロフィールマスタ）
-  4. t_revoked_token （失効済みトークントランザクション）
+- 新DB仕様（SQLダンプ完全準拠）に合わせ、以下3つのDBテーブルを定義する：
+  1. m_member_rank （会員ランクマスタ：rank_name UNIQUE）
+  2. m_user        （ユーザーマスタ：user_point を保持、account_status/deleted_at なし）
+  3. m_profile     （プロフィールマスタ：profile_code なし）
 """
-
-from datetime import datetime
 
 from sqlalchemy import (
     Column,
@@ -18,10 +15,9 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    func,
     text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, relationship
 
 
 class Base(DeclarativeBase):
@@ -37,34 +33,18 @@ class MemberRank(Base):
 
     __tablename__ = "m_member_rank"
 
-    # 主キー（自動採番）
-    rank_id = Column(
-        Integer,
-        primary_key=True,
-        autoincrement=True,
-    )
-
-    # ランク名（最大20文字）
-    rank_name = Column(
-        String(20),
-        nullable=False,
-    )
-
-    # ランク到達に必要なポイント（初期値0）
+    rank_id = Column(Integer, primary_key=True, autoincrement=True)
+    rank_name = Column(String(20), nullable=False, unique=True)
     required_point = Column(
         Integer,
         nullable=False,
         server_default=text("0"),
     )
-
-    # 作成日時
     created_at = Column(
         DateTime,
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP"),
     )
-
-    # 更新日時（更新時に自動更新）
     updated_at = Column(
         DateTime,
         nullable=False,
@@ -76,71 +56,37 @@ class MemberRank(Base):
 class User(Base):
     """
     会員情報テーブル（m_user）
-    ログイン認証に使用するメールアドレス・ハッシュ化パスワード・アカウント状態を管理する。
+    ログイン認証情報と現在の所持ポイント残高（user_point）を管理する。
+    ※退会済み判定は匿名化メールアドレス（@deleted.invalid）、BAN判定は t_penalty(penalty_type=4) で行う。
     """
 
     __tablename__ = "m_user"
 
-    # 主キー（自動採番）
-    user_id = Column(
-        Integer,
-        primary_key=True,
-        autoincrement=True,
-    )
-
-    # 会員コード（U + 英数字6文字 = 7文字、ユニーク）
-    user_code = Column(
-        String(7),
-        nullable=False,
-        unique=True,
-    )
-
-    # メールアドレス（最大254文字、ユニーク）
-    email = Column(
-        String(254),
-        nullable=False,
-        unique=True,
-    )
-
-    # ハッシュ化済みパスワード
-    password = Column(
-        String(255),
-        nullable=False,
-    )
-
-    # 登録日時
+    user_id = Column(Integer, primary_key=True, autoincrement=True)
+    user_code = Column(String(7), nullable=False, unique=True)
+    email = Column(String(254), nullable=False, unique=True)
+    password = Column(String(255), nullable=False)
     created_at = Column(
         DateTime,
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP"),
     )
-
-    # 更新日時
     updated_at = Column(
         DateTime,
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP"),
         server_onupdate=text("CURRENT_TIMESTAMP"),
     )
+    user_point = Column(
+        Integer,
+        nullable=False,
+        server_default=text("0"),
+    )
 
-    # 1対1で紐づくプロフィール情報へのリレーション
     profile = relationship(
         "Profile",
         back_populates="user",
         uselist=False,
-    )
-
-    # アカウント状態（1: 有効 / 2: 退会済み）
-    account_status = Column(
-        Integer,
-        nullable=False,
-        server_default=text("1"),
-    )
-
-    # 退会日時（未退会時はNULL）
-    deleted_at = Column(
-        DateTime,
-        nullable=True,
     )
 
 
@@ -152,61 +98,26 @@ class Profile(Base):
 
     __tablename__ = "m_profile"
 
-    # 主キー（自動採番）
-    profile_id = Column(
-        Integer,
-        primary_key=True,
-        autoincrement=True,
-    )
-
-    # プロフィールコード（P + 英数字6文字 = 7文字、ユニーク）
-    profile_code = Column(
-        String(7),
-        nullable=False,
-        unique=True,
-    )
-
-    # 紐づく会員ID（m_user.user_id への外部キー、1対1のためユニーク）
+    profile_id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(
         Integer,
         ForeignKey("m_user.user_id"),
         nullable=False,
         unique=True,
     )
-
-    # ニックネーム（最大50文字）
-    nickname = Column(
-        String(50),
-        nullable=False,
-    )
-
-    # プロフィール画像パス（任意）
-    profile_image = Column(
-        String(255),
-        nullable=True,
-    )
-
-    # 自己紹介文（任意）
-    introduction = Column(
-        Text,
-        nullable=True,
-    )
-
-    # 配達ランクID（m_member_rank.rank_id への外部キー、会員登録時はNULL）
+    nickname = Column(String(50), nullable=False)
+    profile_image = Column(String(255), nullable=True)
+    introduction = Column(Text, nullable=True)
     delivery_rank_id = Column(
         Integer,
         ForeignKey("m_member_rank.rank_id"),
         nullable=True,
     )
-
-    # 作成日時
     created_at = Column(
         DateTime,
         nullable=False,
         server_default=text("CURRENT_TIMESTAMP"),
     )
-
-    # 更新日時
     updated_at = Column(
         DateTime,
         nullable=False,
@@ -214,44 +125,7 @@ class Profile(Base):
         server_onupdate=text("CURRENT_TIMESTAMP"),
     )
 
-    # 親となる会員情報（User）へのリレーション
     user = relationship(
         "User",
         back_populates="profile",
-    )
-
-
-class RevokedToken(Base):
-    """
-    失効済みアクセストークンテーブル（t_revoked_token）
-    ログアウトや退会によって無効化されたJWTトークンのJTI（識別子）を記録し、再利用を防ぐ。
-    """
-
-    __tablename__ = "t_revoked_token"
-
-    # 主キー（自動採番）
-    revoked_token_id: Mapped[int] = mapped_column(
-        Integer,
-        primary_key=True,
-        autoincrement=True,
-    )
-
-    # JWTのユニーク識別子（UUID文字列 36文字）
-    jti: Mapped[str] = mapped_column(
-        String(36),
-        unique=True,
-        nullable=False,
-    )
-
-    # トークン本来の有効期限
-    expires_at: Mapped[datetime] = mapped_column(
-        DateTime,
-        nullable=False,
-    )
-
-    # 失効登録日時
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime,
-        nullable=False,
-        server_default=func.current_timestamp(),
     )

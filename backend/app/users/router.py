@@ -2,35 +2,33 @@
 会員機能 APIルーター定義モジュール（app/users/router.py）
 
 【このファイルの役割】
-- /api/users 配下のエンドポイントを受け付ける：
-  1. POST   /api/users/register          : 新規会員登録
-  2. POST   /api/users/login             : ログイン（JWT発行）
-  3. POST   /api/users/google/register   : Google認証による新規登録
-  4. POST   /api/users/google/login      : Google認証によるログイン
-  5. POST   /api/users/logout            : ログアウト（JWT失効）
-  6. GET    /api/users/me                : ログイン中会員・プロフィール取得
-  7. PATCH  /api/users/me                : プロフィール・メールアドレス編集
-  8. PUT    /api/users/me/password       : パスワード変更（現在パスワード確認）
-  9. PUT    /api/users/me/password/google: Google登録会員向けパスワード設定
-  10. DELETE /api/users/me               : 退会（論理削除・関連取引/出品/通話/サブスク整理・匿名化）
+- /api/users 配下のエンドポイントを受け付ける（新DB仕様完全準拠：profile_id / user_point / インメモリトークン失効）。
 """
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_token_payload, get_current_user
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.google_auth import (
     GoogleAuthConfigError,
     GoogleTokenVerificationError,
     verify_google_id_token,
 )
+from app.core.rate_limit import (
+    AuthRateLimitError,
+    extract_client_ip,
+    login_failure_rate_limiter,
+    register_rate_limiter,
+)
 from app.core.security import create_access_token
-from app.users.models import MemberRank, Profile, RevokedToken, User
+from app.core.token_store import revoked_token_store
+from app.users.models import MemberRank, Profile, User
 from app.users.schemas import (
     GoogleAuthResponse,
     GoogleLoginRequest,
@@ -47,6 +45,7 @@ from app.users.schemas import (
 )
 from app.users.service import (
     PasswordChangeError,
+    UserBannedError,
     authenticate_user,
     authenticate_user_with_google,
     change_user_password,
@@ -70,9 +69,24 @@ router = APIRouter(
 )
 def create_user(
     request: UserRegisterRequest,
+    http_request: Request,
     db: Session = Depends(get_db),
 ):
-    """新規会員登録API（POST /api/users/register）"""
+    """新規会員登録API（POST /api/users/register：IP別レート制限付き）"""
+    client_ip = extract_client_ip(http_request)
+    try:
+        register_rate_limiter.check_and_record(
+            key=client_ip,
+            max_requests=settings.auth_register_rate_limit_max_requests,
+            window_seconds=settings.auth_register_rate_limit_window_seconds,
+            error_message="短時間に新規会員登録が集中しています。しばらく待ってから再度お試しください。",
+        )
+    except AuthRateLimitError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(exc),
+        ) from exc
+
     try:
         user, profile = register_user(
             db=db,
@@ -83,7 +97,7 @@ def create_user(
 
         return UserRegisterResponse(
             user_code=user.user_code,
-            profile_code=profile.profile_code,
+            profile_id=profile.profile_id,
             email=user.email,
             nickname=profile.nickname,
         )
@@ -109,16 +123,41 @@ def create_user(
 )
 def login_user(
     request: UserLoginRequest,
+    http_request: Request,
     db: Session = Depends(get_db),
 ):
-    """ログインAPI（POST /api/users/login）"""
-    result = authenticate_user(
-        db=db,
-        email=str(request.email),
-        password=request.password,
-    )
+    """ログインAPI（POST /api/users/login：IP別ログイン失敗回数制限付き）"""
+    client_ip = extract_client_ip(http_request)
+    try:
+        login_failure_rate_limiter.check_only(
+            key=client_ip,
+            max_requests=settings.auth_login_rate_limit_max_requests,
+            window_seconds=settings.auth_login_rate_limit_window_seconds,
+            error_message="ログイン試行回数が上限を超えました。しばらく待ってから再度お試しください。",
+        )
+    except AuthRateLimitError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(exc),
+        ) from exc
+
+    try:
+        result = authenticate_user(
+            db=db,
+            email=str(request.email),
+            password=request.password,
+        )
+    except UserBannedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
 
     if result is None:
+        login_failure_rate_limiter.record(
+            key=client_ip,
+            window_seconds=settings.auth_login_rate_limit_window_seconds,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="メールアドレスまたはパスワードが正しくありません",
@@ -129,9 +168,10 @@ def login_user(
 
     return UserLoginResponse(
         user_code=user.user_code,
-        profile_code=profile.profile_code,
+        profile_id=profile.profile_id,
         email=user.email,
         nickname=profile.nickname,
+        user_point=int(user.user_point or 0),
         access_token=access_token,
         token_type="bearer",
     )
@@ -145,9 +185,24 @@ def login_user(
 )
 def register_with_google(
     request: GoogleRegisterRequest,
+    http_request: Request,
     db: Session = Depends(get_db),
 ):
-    """Google認証による新規会員登録API（POST /api/users/google/register）"""
+    """Google認証による新規会員登録API（POST /api/users/google/register：IP別レート制限付き）"""
+    client_ip = extract_client_ip(http_request)
+    try:
+        register_rate_limiter.check_and_record(
+            key=client_ip,
+            max_requests=settings.auth_register_rate_limit_max_requests,
+            window_seconds=settings.auth_register_rate_limit_window_seconds,
+            error_message="短時間に新規会員登録が集中しています。しばらく待ってから再度お試しください。",
+        )
+    except AuthRateLimitError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(exc),
+        ) from exc
+
     try:
         google_user = verify_google_id_token(request.id_token)
     except GoogleAuthConfigError as exc:
@@ -184,10 +239,11 @@ def register_with_google(
 
     return GoogleAuthResponse(
         user_code=user.user_code,
-        profile_code=profile.profile_code,
+        profile_id=profile.profile_id,
         email=user.email,
         nickname=profile.nickname,
         profile_image=profile.profile_image,
+        user_point=int(user.user_point or 0),
         access_token=access_token,
         token_type="bearer",
     )
@@ -201,9 +257,24 @@ def register_with_google(
 )
 def login_with_google(
     request: GoogleLoginRequest,
+    http_request: Request,
     db: Session = Depends(get_db),
 ):
-    """Google認証によるログインAPI（POST /api/users/google/login）"""
+    """Google認証によるログインAPI（POST /api/users/google/login：IP別ログイン失敗回数制限付き）"""
+    client_ip = extract_client_ip(http_request)
+    try:
+        login_failure_rate_limiter.check_only(
+            key=client_ip,
+            max_requests=settings.auth_login_rate_limit_max_requests,
+            window_seconds=settings.auth_login_rate_limit_window_seconds,
+            error_message="ログイン試行回数が上限を超えました。しばらく待ってから再度お試しください。",
+        )
+    except AuthRateLimitError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(exc),
+        ) from exc
+
     try:
         google_user = verify_google_id_token(request.id_token)
     except GoogleAuthConfigError as exc:
@@ -212,17 +283,31 @@ def login_with_google(
             detail=str(exc),
         ) from exc
     except GoogleTokenVerificationError as exc:
+        login_failure_rate_limiter.record(
+            key=client_ip,
+            window_seconds=settings.auth_login_rate_limit_window_seconds,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(exc),
         ) from exc
 
-    result = authenticate_user_with_google(
-        db=db,
-        email=google_user.email,
-    )
+    try:
+        result = authenticate_user_with_google(
+            db=db,
+            email=google_user.email,
+        )
+    except UserBannedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
 
     if result is None:
+        login_failure_rate_limiter.record(
+            key=client_ip,
+            window_seconds=settings.auth_login_rate_limit_window_seconds,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="このGoogleアカウントは登録されていないか、退会済みです",
@@ -233,10 +318,11 @@ def login_with_google(
 
     return GoogleAuthResponse(
         user_code=user.user_code,
-        profile_code=profile.profile_code,
+        profile_id=profile.profile_id,
         email=user.email,
         nickname=profile.nickname,
         profile_image=profile.profile_image,
+        user_point=int(user.user_point or 0),
         access_token=access_token,
         token_type="bearer",
     )
@@ -250,30 +336,14 @@ def login_with_google(
 )
 def logout_user(
     payload: dict = Depends(get_current_token_payload),
-    db: Session = Depends(get_db),
 ):
-    """ログアウトAPI（POST /api/users/logout）"""
+    """ログアウトAPI（POST /api/users/logout：インメモリ失効ストアへ登録）"""
     jti = payload["jti"]
-    expires_timestamp = payload["exp"]
-
     expires_at = datetime.fromtimestamp(
-        expires_timestamp,
+        payload["exp"],
         tz=timezone.utc,
     ).replace(tzinfo=None)
-
-    existing_token = db.scalar(
-        select(RevokedToken).where(RevokedToken.jti == jti)
-    )
-
-    if existing_token is None:
-        db.add(
-            RevokedToken(
-                jti=jti,
-                expires_at=expires_at,
-            )
-        )
-        db.commit()
-
+    revoked_token_store.revoke(jti=jti, expires_at=expires_at)
     return MessageResponse(message="ログアウトしました")
 
 
@@ -287,13 +357,10 @@ def get_me(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """ログイン中ユーザーの会員情報とプロフィール詳細（画像・自己紹介・ランク含む）を取得する。"""
+    """ログイン中ユーザーの会員情報とプロフィール詳細を取得する。"""
     profile = db.scalar(
-        select(Profile).where(
-            Profile.user_id == current_user.user_id
-        )
+        select(Profile).where(Profile.user_id == current_user.user_id)
     )
-
     if profile is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -308,11 +375,12 @@ def get_me(
 
     return UserMeResponse(
         user_code=current_user.user_code,
-        profile_code=profile.profile_code,
+        profile_id=profile.profile_id,
         email=current_user.email,
         nickname=profile.nickname,
         profile_image=profile.profile_image,
         introduction=profile.introduction,
+        user_point=int(current_user.user_point or 0),
         delivery_rank_id=profile.delivery_rank_id,
         delivery_rank_name=rank.rank_name if rank is not None else None,
     )
@@ -329,10 +397,7 @@ def update_me(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    ログイン中会員のニックネーム・メールアドレス・プロフィール画像・自己紹介を部分更新する（HTTP 200）。
-    リクエストに含めた項目のみが更新される。メールアドレス重複時は HTTP 409。
-    """
+    """ログイン中会員のプロフィール・メールアドレスを部分更新する（HTTP 200）。"""
     fields_to_update = request.model_dump(include=request.model_fields_set)
 
     try:
@@ -359,7 +424,6 @@ def update_me(
         )
 
     user, profile = result
-
     rank = (
         db.get(MemberRank, profile.delivery_rank_id)
         if profile.delivery_rank_id is not None
@@ -368,11 +432,12 @@ def update_me(
 
     return UserMeResponse(
         user_code=user.user_code,
-        profile_code=profile.profile_code,
+        profile_id=profile.profile_id,
         email=user.email,
         nickname=profile.nickname,
         profile_image=profile.profile_image,
         introduction=profile.introduction,
+        user_point=int(user.user_point or 0),
         delivery_rank_id=profile.delivery_rank_id,
         delivery_rank_name=rank.rank_name if rank is not None else None,
     )
@@ -389,10 +454,7 @@ def update_my_password(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    現在のパスワードを照合したうえで新しいパスワードへ変更する（HTTP 200）。
-    現在パスワード不一致や同一パスワード指定時は HTTP 400。
-    """
+    """現在のパスワードを照合したうえで新しいパスワードへ変更する（HTTP 200）。"""
     try:
         change_user_password(
             db=db,
@@ -420,10 +482,7 @@ def set_my_password_with_google(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Google登録会員が後からメール＆パスワードログイン用パスワードを設定するためのAPI（HTTP 200）。
-    Google IDトークンで本人再確認を行い、一致した場合のみ新パスワードを設定する。
-    """
+    """Google登録会員が後からメール＆パスワードログイン用パスワードを設定するAPI（HTTP 200）。"""
     try:
         google_user = verify_google_id_token(request.id_token)
     except GoogleAuthConfigError as exc:
@@ -464,41 +523,19 @@ def delete_me(
     payload: dict = Depends(get_current_token_payload),
     db: Session = Depends(get_db),
 ):
-    """
-    退会（アカウント論理削除）API（DELETE /api/users/me）
-
-    【処理の実行順序】
-    1. 現在使用しているアクセストークンの jti を t_revoked_token に追加して失効させる。
-    2. delete_user_account サービスを呼び出し、進行中取引キャンセル・未終了通話クローズ・
-       出品停止・有効サブスク自動解約・会員/プロフィールの匿名化を行う。
-    3. db.commit() で全変更を1トランザクションとして確定する（失敗時は rollback()）。
-    """
+    """退会（アカウント論理削除・匿名化・トークン失効）API（DELETE /api/users/me）"""
     jti = payload["jti"]
     expires_at = datetime.fromtimestamp(
         payload["exp"],
         tz=timezone.utc,
     ).replace(tzinfo=None)
 
-    existing_token = db.scalar(
-        select(RevokedToken).where(RevokedToken.jti == jti)
-    )
-
-    if existing_token is None:
-        db.add(
-            RevokedToken(
-                jti=jti,
-                expires_at=expires_at,
-            )
-        )
-
     try:
-        delete_user_account(
-            db=db,
-            user=current_user,
-        )
+        delete_user_account(db=db, user=current_user)
         db.commit()
     except Exception:
         db.rollback()
         raise
 
+    revoked_token_store.revoke(jti=jti, expires_at=expires_at)
     return MessageResponse(message="アカウントを削除しました")

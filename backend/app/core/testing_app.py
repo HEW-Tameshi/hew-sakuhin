@@ -16,6 +16,7 @@ from app.core.database import get_db as production_get_db
 from app.core.database_test import get_db as test_get_db
 from app.core.database_test import verify_test_database
 from app.notifications import router as notifications_router
+from app.penalties import router as penalties_router
 from app.points import router as points_router
 from app.post import router as post_router
 from app.purchases import router as purchases_router
@@ -55,6 +56,7 @@ app.include_router(ai_analysis_router.router)
 app.include_router(points_router.router)
 app.include_router(notifications_router.router)
 app.include_router(ranks_router.router)
+app.include_router(penalties_router.router)
 
 
 @app.get("/")

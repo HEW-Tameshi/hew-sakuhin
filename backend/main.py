@@ -15,6 +15,7 @@ from app.calls.router import router as calls_router
 from app.chats.router import router as chats_router
 from app.core.config import settings
 from app.notifications.router import router as notifications_router
+from app.penalties.router import router as penalties_router
 from app.points.router import router as points_router
 from app.post.router import router as post_router
 from app.purchases.router import router as purchases_router
@@ -49,6 +50,7 @@ app.include_router(ai_analysis_router)
 app.include_router(points_router)
 app.include_router(notifications_router)
 app.include_router(ranks_router)
+app.include_router(penalties_router)
 
 
 @app.get("/")

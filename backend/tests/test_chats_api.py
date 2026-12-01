@@ -68,7 +68,7 @@ def _setup_matching_users(client, test_session_factory):
         },
     )
     assert post_res.status_code == 201
-    letter_code = post_res.json()["letter_code"]
+    letter_id = post_res.json()["letter_id"]
 
     # 購入前にポイントをチャージ
     assert client.post(
@@ -80,23 +80,23 @@ def _setup_matching_users(client, test_session_factory):
     buy_res = client.post(
         "/api/purchases",
         headers=users["buyer"]["headers"],
-        json={"letter_code": letter_code},
+        json={"letter_id": letter_id},
     )
     assert buy_res.status_code == 201
-    matching_code = buy_res.json()["matching_code"]
+    matching_id = buy_res.json()["matching_id"]
 
-    return users, matching_code
+    return users, matching_id
 
 
 def test_chat_room_and_messages_flow(client, test_session_factory):
     """チャットルーム作成→メッセージ送受信→履歴取得→権限・終了後制限までの一連の流れを検証する"""
-    users, matching_code = _setup_matching_users(client, test_session_factory)
+    users, matching_id = _setup_matching_users(client, test_session_factory)
 
     # 1. 第三者はチャットルームを作成できない（403）
     third_create = client.post(
         "/api/chats",
         headers=users["third"]["headers"],
-        json={"matching_code": matching_code},
+        json={"matching_id": matching_id},
     )
     assert third_create.status_code == 403
 
@@ -104,21 +104,21 @@ def test_chat_room_and_messages_flow(client, test_session_factory):
     create_res = client.post(
         "/api/chats",
         headers=users["buyer"]["headers"],
-        json={"matching_code": matching_code},
+        json={"matching_id": matching_id},
     )
     assert create_res.status_code == 201
     chat_data = create_res.json()
     chat_code = chat_data["chat_code"]
     assert chat_code.startswith("C")
     assert len(chat_code) == 10
-    assert chat_data["matching_code"] == matching_code
+    assert chat_data["matching_id"] == matching_id
     assert chat_data["user_role"] == "buyer"
 
     # 3. 出品者側が同じマッチングで呼ぶと既存の同じチャットルームが返る（200）
     get_again = client.post(
         "/api/chats",
         headers=users["seller"]["headers"],
-        json={"matching_code": matching_code},
+        json={"matching_id": matching_id},
     )
     assert get_again.status_code == 200
     assert get_again.json()["chat_code"] == chat_code
@@ -148,7 +148,7 @@ def test_chat_room_and_messages_flow(client, test_session_factory):
     # メッセージ送信によりマッチングが自動的に対話中（status == 3）へ遷移していること
     with test_session_factory() as db:
         matching = db.scalar(
-            select(Matching).where(Matching.matching_code == matching_code)
+            select(Matching).where(Matching.matching_id == matching_id)
         )
         assert matching is not None
         assert matching.status == 3
@@ -161,7 +161,7 @@ def test_chat_room_and_messages_flow(client, test_session_factory):
     )
     assert msg2_res.status_code == 201
 
-    # 7. 出品者視点でメッセージ履歴を取得（1件目 is_mine=False, 2件目 is_mine=True）
+    # 7. 出品者視点でメッセージ履歴を取得
     history_res = client.get(
         f"/api/chats/{chat_code}/messages",
         headers=users["seller"]["headers"],
@@ -187,7 +187,7 @@ def test_chat_room_and_messages_flow(client, test_session_factory):
 
     # 9. 取引完了（status = 4）後はメッセージ送信不可（409）
     complete_res = client.patch(
-        f"/api/purchases/matchings/{matching_code}/status",
+        f"/api/purchases/matchings/{matching_id}/status",
         headers=users["buyer"]["headers"],
         json={"status": 4},
     )
@@ -203,16 +203,15 @@ def test_chat_room_and_messages_flow(client, test_session_factory):
 
 def test_chat_websocket_realtime_broadcast(client, test_session_factory):
     """WebSocketで送ったメッセージがDB保存され、当事者双方へリアルタイム配信されること"""
-    users, matching_code = _setup_matching_users(client, test_session_factory)
+    users, matching_id = _setup_matching_users(client, test_session_factory)
 
     create_res = client.post(
         "/api/chats",
         headers=users["buyer"]["headers"],
-        json={"matching_code": matching_code},
+        json={"matching_id": matching_id},
     )
     chat_code = create_res.json()["chat_code"]
 
-    # 第三者のWebSocket接続は 4403 で拒否されること
     with pytest.raises(WebSocketDisconnect) as exc_info:
         with client.websocket_connect(
             f"/api/chats/ws/{chat_code}?token={users['third']['token']}"
@@ -220,7 +219,6 @@ def test_chat_websocket_realtime_broadcast(client, test_session_factory):
             pass
     assert exc_info.value.code == 4403
 
-    # 出品者と購入者の2名が同時にWebSocket接続してリアルタイム送受信を確認
     with client.websocket_connect(
         f"/api/chats/ws/{chat_code}?token={users['seller']['token']}"
     ) as seller_ws, client.websocket_connect(
@@ -239,7 +237,6 @@ def test_chat_websocket_realtime_broadcast(client, test_session_factory):
         assert seller_received["message"] == "リアルタイムテストです！"
         assert seller_received["is_mine"] is False
 
-    # DB履歴にも保存されていること
     history = client.get(
         f"/api/chats/{chat_code}/messages",
         headers=users["seller"]["headers"],
@@ -251,4 +248,4 @@ def test_chat_websocket_realtime_broadcast(client, test_session_factory):
 def test_chat_without_token_returns_401(client):
     """未ログイン時はチャットAPIが HTTP 401 になること"""
     assert client.get("/api/chats").status_code == 401
-    assert client.post("/api/chats", json={"matching_code": "M000000001"}).status_code == 401
+    assert client.post("/api/chats", json={"matching_id": 1}).status_code == 401

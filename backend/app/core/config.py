@@ -34,9 +34,49 @@ class Settings(BaseSettings):
     # 使用する Gemini モデル名（デフォルト: gemini-4-hydrogen）
     gemini_model: str = "gemini-4-hydrogen"
 
-    # AI分析のレート制限（1ユーザーあたりの許可回数と集計ウィンドウ秒数）
+    # AI分析の緊急停止スイッチ（False にすると全AI分析APIが 503 で停止）
+    ai_analysis_enabled: bool = True
+
+    # AI分析の短時間連打制限（1ユーザーあたりの許可回数と集計ウィンドウ秒数）
     ai_rate_limit_max_requests: int = 5
     ai_rate_limit_window_seconds: int = 60
+
+    # AI分析の1日あたり利用枠（無料会員 / プレミアムサブスク会員）
+    ai_free_daily_limit: int = 3
+    ai_sub_daily_limit: int = 30
+
+    # サブスク会員が1日無料枠を超過した際の追加1回あたり消費ポイント
+    ai_sub_extra_point_cost: int = 10
+
+    # サーバー全体での1日あたりAI分析上限（分散ボット攻撃時の緊急ブレーカー）
+    ai_global_daily_limit: int = 1000
+
+    # トークン爆弾対策：会話分析でGeminiへ送信する最大メッセージ件数と最大文字数
+    ai_max_conversation_messages: int = 50
+    ai_max_conversation_chars: int = 4000
+
+    # 認証エンドポイントのIP別レート制限（ボットによる複垢量産・パスワード総当たり対策）
+    auth_register_rate_limit_max_requests: int = 10
+    auth_register_rate_limit_window_seconds: int = 3600
+    auth_login_rate_limit_max_requests: int = 10
+    auth_login_rate_limit_window_seconds: int = 300
+
+    # 品性値（マナースコア）と自動制限・運営BAN審査通知の閾値設定
+    trust_score_initial: int = 100
+    trust_score_ai_restrict_threshold: int = 70
+    trust_score_feature_restrict_threshold: int = 40
+    trust_score_ban_threshold: int = 0
+
+    # 運営（管理者）専用APIの認証キー（X-Admin-Key ヘッダーで検証）
+    admin_api_key: str | None = None
+
+    # BAN審査通知を受け取る運営アカウントの user_code 一覧（カンマ区切り、例: M000001）
+    admin_user_codes: str = ""
+
+    @property
+    def admin_user_codes_list(self) -> list[str]:
+        """カンマ区切りの admin_user_codes を配列に変換して返す。"""
+        return [code.strip() for code in self.admin_user_codes.split(",") if code.strip()]
 
     # CORS で許可するフロントエンドのオリジン一覧（カンマ区切り、VS Code Live Server 5501/5500 等を標準許可）
     cors_origins: str = (

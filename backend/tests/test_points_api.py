@@ -67,8 +67,8 @@ def test_point_plans_and_charge_and_subscription_flow(client):
     )
     assert charge_res.status_code == 201
     c_data = charge_res.json()
-    assert c_data["payment_code"].startswith("PAY")
-    assert c_data["point_history_code"].startswith("PT")
+    assert isinstance(c_data["payment_id"], int)
+    assert isinstance(c_data["point_history_id"], int)
     assert c_data["charged_points"] == 1000
     assert c_data["paid_amount_yen"] == 950
     assert c_data["balance_after"] == 1000
@@ -104,13 +104,13 @@ def test_point_plans_and_charge_and_subscription_flow(client):
     assert bal1.json()["balance"] == 1700
     assert bal1.json()["has_active_subscription"] is True
 
-    # 8. ポイント履歴一覧（新しい順に 700pt, 1000pt の2件）
+    # 8. ポイント履歴一覧（新しい順に 700pt(サブスク=6), 1000pt(チャージ=5) の2件）
     hist = client.get("/api/points/history", headers=user["headers"]).json()
     assert len(hist) == 2
     assert hist[0]["point"] == 700
-    assert hist[0]["point_type"] == 2
+    assert hist[0]["point_type"] == 6
     assert hist[1]["point"] == 1000
-    assert hist[1]["point_type"] == 1
+    assert hist[1]["point_type"] == 5
 
     # 9. サブスク解約（DELETE /api/points/subscription）
     cancel_res = client.delete("/api/points/subscription", headers=user["headers"])
@@ -150,13 +150,13 @@ def test_purchase_and_tip_point_balance_integration(client, test_session_factory
             "express": "no",
         },
     )
-    letter_code = post_res.json()["letter_code"]
+    letter_id = post_res.json()["letter_id"]
 
     # 1. 残高0ptのまま購入しようとすると HTTP 400（残高不足）
     short_buy = client.post(
         "/api/purchases",
         headers=buyer["headers"],
-        json={"letter_code": letter_code},
+        json={"letter_id": letter_id},
     )
     assert short_buy.status_code == 400
     assert short_buy.json()["detail"] == "ポイント残高が不足しています"
@@ -170,10 +170,10 @@ def test_purchase_and_tip_point_balance_integration(client, test_session_factory
     buy_res = client.post(
         "/api/purchases",
         headers=buyer["headers"],
-        json={"letter_code": letter_code},
+        json={"letter_id": letter_id},
     )
     assert buy_res.status_code == 201
-    matching_code = buy_res.json()["matching_code"]
+    matching_id = buy_res.json()["matching_id"]
 
     assert client.get("/api/points/balance", headers=buyer["headers"]).json()["balance"] == 380
     assert client.get("/api/points/balance", headers=seller["headers"]).json()["balance"] == 120
@@ -182,7 +182,7 @@ def test_purchase_and_tip_point_balance_integration(client, test_session_factory
     short_tip = client.post(
         "/api/reviews",
         headers=buyer["headers"],
-        json={"matching_code": matching_code, "rating": 5, "tip_amount": 500},
+        json={"matching_id": matching_id, "rating": 5, "tip_amount": 500},
     )
     assert short_tip.status_code == 400
     assert short_tip.json()["detail"] == "ポイント残高が不足しています"
@@ -192,7 +192,7 @@ def test_purchase_and_tip_point_balance_integration(client, test_session_factory
         "/api/reviews",
         headers=buyer["headers"],
         json={
-            "matching_code": matching_code,
+            "matching_id": matching_id,
             "rating": 5,
             "comment": "ありがとうございました！",
             "tip_amount": 100,

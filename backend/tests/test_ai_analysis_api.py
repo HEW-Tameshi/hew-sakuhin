@@ -68,7 +68,7 @@ def _setup_chat_scenario(client, test_session_factory):
             "express": "no",
         },
     )
-    letter_code = post_res.json()["letter_code"]
+    letter_id = post_res.json()["letter_id"]
 
     # 購入前にポイントをチャージ
     assert client.post(
@@ -80,14 +80,14 @@ def _setup_chat_scenario(client, test_session_factory):
     buy_res = client.post(
         "/api/purchases",
         headers=users["buyer"]["headers"],
-        json={"letter_code": letter_code},
+        json={"letter_id": letter_id},
     )
-    matching_code = buy_res.json()["matching_code"]
+    matching_id = buy_res.json()["matching_id"]
 
     chat_res = client.post(
         "/api/chats",
         headers=users["buyer"]["headers"],
-        json={"matching_code": matching_code},
+        json={"matching_id": matching_id},
     )
     chat_code = chat_res.json()["chat_code"]
 
@@ -102,12 +102,12 @@ def _setup_chat_scenario(client, test_session_factory):
         json={"message": "それは大変でしたね。ゆっくりで大丈夫なので教えてください。"},
     )
 
-    return users, letter_code, matching_code
+    return users, letter_id, matching_id
 
 
 def test_letter_risk_analysis_and_history(client, test_session_factory):
     """Geminiによるレターリスク分析が t_ai_analysis へ保存され、履歴取得できること"""
-    users, letter_code, _ = _setup_chat_scenario(client, test_session_factory)
+    users, letter_id, _ = _setup_chat_scenario(client, test_session_factory)
 
     mock_risk_json = {
         "risk_level": 1,
@@ -119,18 +119,17 @@ def test_letter_risk_analysis_and_history(client, test_session_factory):
         return_value=mock_risk_json,
     ):
         res = client.post(
-            f"/api/ai/letters/{letter_code}/analyze",
+            f"/api/ai/letters/{letter_id}/analyze",
             headers=users["seller"]["headers"],
         )
         assert res.status_code == 201
         data = res.json()
         assert data["ai_analysis_code"].startswith("AI")
         assert len(data["ai_analysis_code"]) == 10
-        assert data["letter_code"] == letter_code
+        assert data["letter_id"] == letter_id
         assert data["risk_level"] == 1
         assert "不適切な表現" in data["risk_reason"]
 
-    # DB（t_ai_analysis）に保存されていることを確認
     with test_session_factory() as db:
         saved = db.scalar(
             select(AiAnalysis).where(
@@ -140,9 +139,8 @@ def test_letter_risk_analysis_and_history(client, test_session_factory):
         assert saved is not None
         assert saved.risk_level == 1
 
-    # 分析履歴一覧取得API（GET /api/ai/letters/{letter_code}）
     history_res = client.get(
-        f"/api/ai/letters/{letter_code}",
+        f"/api/ai/letters/{letter_id}",
         headers=users["seller"]["headers"],
     )
     assert history_res.status_code == 200
@@ -152,7 +150,7 @@ def test_letter_risk_analysis_and_history(client, test_session_factory):
 
 def test_matching_conversation_analysis(client, test_session_factory):
     """Geminiによる会話AIまとめ＆コミュニケーション分析（review1/review2用）が返ること"""
-    users, _, matching_code = _setup_chat_scenario(client, test_session_factory)
+    users, _, matching_id = _setup_chat_scenario(client, test_session_factory)
 
     mock_conv_json = {
         "summary_points": [
@@ -173,14 +171,13 @@ def test_matching_conversation_analysis(client, test_session_factory):
         "app.ai_analysis.service.generate_json_with_gemini",
         return_value=mock_conv_json,
     ):
-        # 当事者（購入者）が実行すると 200 OK で全項目が返る
         res = client.post(
-            f"/api/ai/matchings/{matching_code}/analyze",
+            f"/api/ai/matchings/{matching_id}/analyze",
             headers=users["buyer"]["headers"],
         )
         assert res.status_code == 200
         data = res.json()
-        assert data["matching_code"] == matching_code
+        assert data["matching_id"] == matching_id
         assert len(data["summary_points"]) == 3
         assert data["overall_evaluation"] == "とても良い"
         assert data["embrace_score"] == 95
@@ -189,9 +186,8 @@ def test_matching_conversation_analysis(client, test_session_factory):
         assert data["personality_type"] == "相手を安心させるタイプ"
         assert data["title_badge"] == "言語化の神"
 
-        # 第三者が実行しようとすると HTTP 403 Forbidden
         forbidden_res = client.post(
-            f"/api/ai/matchings/{matching_code}/analyze",
+            f"/api/ai/matchings/{matching_id}/analyze",
             headers=users["third"]["headers"],
         )
         assert forbidden_res.status_code == 403
@@ -199,14 +195,14 @@ def test_matching_conversation_analysis(client, test_session_factory):
 
 def test_ai_analysis_config_and_api_errors(client, test_session_factory):
     """GEMINI_API_KEY未設定時は503、Gemini通信失敗時は502を返すこと"""
-    users, letter_code, _ = _setup_chat_scenario(client, test_session_factory)
+    users, letter_id, _ = _setup_chat_scenario(client, test_session_factory)
 
     with patch(
         "app.ai_analysis.service.generate_json_with_gemini",
         side_effect=GeminiConfigError("GEMINI_API_KEYが未設定です"),
     ):
         res_503 = client.post(
-            f"/api/ai/letters/{letter_code}/analyze",
+            f"/api/ai/letters/{letter_id}/analyze",
             headers=users["seller"]["headers"],
         )
         assert res_503.status_code == 503
@@ -216,7 +212,7 @@ def test_ai_analysis_config_and_api_errors(client, test_session_factory):
         side_effect=GeminiAPIError("Gemini APIとの通信に失敗しました"),
     ):
         res_502 = client.post(
-            f"/api/ai/letters/{letter_code}/analyze",
+            f"/api/ai/letters/{letter_id}/analyze",
             headers=users["seller"]["headers"],
         )
         assert res_502.status_code == 502
@@ -276,7 +272,7 @@ def test_ai_analysis_owner_only_cache_and_rate_limit(client, test_session_factor
     """
     from app.core.config import settings
 
-    users, letter_code, matching_code = _setup_chat_scenario(client, test_session_factory)
+    users, letter_id, matching_id = _setup_chat_scenario(client, test_session_factory)
 
     mock_risk_json = {
         "risk_level": 1,
@@ -287,32 +283,28 @@ def test_ai_analysis_owner_only_cache_and_rate_limit(client, test_session_factor
         "app.ai_analysis.service.generate_json_with_gemini",
         return_value=mock_risk_json,
     ) as mock_gemini:
-        # 1. 他人（third）がレターリスク分析を実行しようとすると HTTP 403 Forbidden
         forbidden_letter = client.post(
-            f"/api/ai/letters/{letter_code}/analyze",
+            f"/api/ai/letters/{letter_id}/analyze",
             headers=users["third"]["headers"],
         )
         assert forbidden_letter.status_code == 403
         assert mock_gemini.call_count == 0
 
-        # 2. 出品者本人の1回目実行 → HTTP 201（Gemini呼び出し1回）
         first_res = client.post(
-            f"/api/ai/letters/{letter_code}/analyze",
+            f"/api/ai/letters/{letter_id}/analyze",
             headers=users["seller"]["headers"],
         )
         assert first_res.status_code == 201
         assert mock_gemini.call_count == 1
 
-        # 3. 出品者本人の2回目実行 → 同じ内容なのでキャッシュ返却（HTTP 200、Gemini呼び出し回数は1回のまま）
         cached_res = client.post(
-            f"/api/ai/letters/{letter_code}/analyze",
+            f"/api/ai/letters/{letter_id}/analyze",
             headers=users["seller"]["headers"],
         )
         assert cached_res.status_code == 200
         assert cached_res.json()["ai_analysis_code"] == first_res.json()["ai_analysis_code"]
         assert mock_gemini.call_count == 1
 
-    # 4. レート制限テスト（上限を2回に設定し、3回目で HTTP 429 になること）
     mock_conv_json = {
         "summary_points": ["丁寧な対話でした"],
         "overall_evaluation": "良い",
@@ -324,25 +316,346 @@ def test_ai_analysis_owner_only_cache_and_rate_limit(client, test_session_factor
         "title_badge": "共感の達人",
     }
 
+    chat_res = client.post(
+        "/api/chats",
+        headers=users["buyer"]["headers"],
+        json={"matching_id": matching_id},
+    )
+    chat_code = chat_res.json()["chat_code"]
+
     with (
         patch.object(settings, "ai_rate_limit_max_requests", 2),
+        patch.object(settings, "ai_free_daily_limit", 10),
+        patch(
+            "app.ai_analysis.service.generate_json_with_gemini",
+            return_value=mock_conv_json,
+        ) as mock_conv_gemini,
+    ):
+        res1 = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze",
+            headers=users["buyer"]["headers"],
+        )
+        assert res1.status_code == 200
+        assert res1.json()["cached"] is False
+        assert mock_conv_gemini.call_count == 1
+
+        res1_cached = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze",
+            headers=users["buyer"]["headers"],
+        )
+        assert res1_cached.status_code == 200
+        assert res1_cached.json()["cached"] is True
+        assert mock_conv_gemini.call_count == 1
+
+        client.post(
+            f"/api/chats/{chat_code}/messages",
+            headers=users["buyer"]["headers"],
+            json={"message": "追加メッセージ1です。"},
+        )
+        res2 = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze",
+            headers=users["buyer"]["headers"],
+        )
+        assert res2.status_code == 200
+        assert res2.json()["cached"] is False
+        assert mock_conv_gemini.call_count == 2
+
+        client.post(
+            f"/api/chats/{chat_code}/messages",
+            headers=users["buyer"]["headers"],
+            json={"message": "追加メッセージ2です。"},
+        )
+        res3 = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze",
+            headers=users["buyer"]["headers"],
+        )
+        assert res3.status_code == 429
+        assert mock_conv_gemini.call_count == 2
+
+
+def test_ai_free_and_premium_daily_quota_with_point_overage(client, test_session_factory):
+    """無料枠・サブスク枠・超過時ポイント消費・利用状況API（GET /api/ai/usage）を検証する"""
+    from app.core.config import settings
+    from app.users.models import User
+
+    users, _, matching_id = _setup_chat_scenario(client, test_session_factory)
+    chat_code = client.post(
+        "/api/chats",
+        headers=users["buyer"]["headers"],
+        json={"matching_id": matching_id},
+    ).json()["chat_code"]
+
+    mock_conv_json = {
+        "summary_points": ["良い対話でした"],
+        "overall_evaluation": "とても良い",
+        "embrace_score": 90,
+        "empathy_score": 90,
+        "logic_score": 85,
+        "personality_type": "共感タイプ",
+        "personality_description": "優しい対話です。",
+        "title_badge": "共感マスター",
+    }
+
+    with (
+        patch.object(settings, "ai_rate_limit_max_requests", 20),
+        patch.object(settings, "ai_free_daily_limit", 2),
+        patch.object(settings, "ai_sub_daily_limit", 3),
+        patch.object(settings, "ai_sub_extra_point_cost", 10),
         patch(
             "app.ai_analysis.service.generate_json_with_gemini",
             return_value=mock_conv_json,
         ),
     ):
-        res1 = client.post(
-            f"/api/ai/matchings/{matching_code}/analyze",
+        usage0 = client.get("/api/ai/usage", headers=users["buyer"]["headers"])
+        assert usage0.status_code == 200
+        assert usage0.json()["plan"] == "free"
+        assert usage0.json()["daily_limit"] == 2
+        assert usage0.json()["daily_used"] == 0
+        assert usage0.json()["daily_remaining"] == 2
+        assert usage0.json()["can_use_points_on_overage"] is False
+
+        for idx in range(2):
+            client.post(
+                f"/api/chats/{chat_code}/messages",
+                headers=users["buyer"]["headers"],
+                json={"message": f"無料枠テスト{idx}"},
+            )
+            r = client.post(
+                f"/api/ai/matchings/{matching_id}/analyze",
+                headers=users["buyer"]["headers"],
+            )
+            assert r.status_code == 200
+            assert r.json()["points_consumed"] == 0
+
+        client.post(
+            f"/api/chats/{chat_code}/messages",
+            headers=users["buyer"]["headers"],
+            json={"message": "無料枠超過テスト"},
+        )
+        over_free = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze",
             headers=users["buyer"]["headers"],
         )
-        res2 = client.post(
-            f"/api/ai/matchings/{matching_code}/analyze",
+        assert over_free.status_code == 429
+        assert "プレミアムサブスク" in over_free.json()["detail"]
+
+        sub_res = client.post(
+            "/api/points/subscription",
+            headers=users["buyer"]["headers"],
+            json={"payment_method": 1},
+        )
+        assert sub_res.status_code == 201
+        balance_before_extra = sub_res.json()["balance_after"]
+
+        usage_sub = client.get("/api/ai/usage", headers=users["buyer"]["headers"])
+        assert usage_sub.status_code == 200
+        assert usage_sub.json()["plan"] == "premium"
+        assert usage_sub.json()["daily_limit"] == 3
+        assert usage_sub.json()["daily_used"] == 2
+        assert usage_sub.json()["daily_remaining"] == 1
+        assert usage_sub.json()["can_use_points_on_overage"] is True
+
+        r3 = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze",
             headers=users["buyer"]["headers"],
         )
-        res3 = client.post(
-            f"/api/ai/matchings/{matching_code}/analyze",
+        assert r3.status_code == 200
+        assert r3.json()["points_consumed"] == 0
+
+        client.post(
+            f"/api/chats/{chat_code}/messages",
+            headers=users["buyer"]["headers"],
+            json={"message": "サブスク超過ポイント利用テスト"},
+        )
+        r4 = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze",
             headers=users["buyer"]["headers"],
         )
-        assert res1.status_code == 200
-        assert res2.status_code == 200
-        assert res3.status_code == 429
+        assert r4.status_code == 200
+        assert r4.json()["points_consumed"] == 10
+
+        balance_after_extra = client.get(
+            "/api/points/balance",
+            headers=users["buyer"]["headers"],
+        ).json()["balance"]
+        assert balance_after_extra == balance_before_extra - 10
+
+        # m_user.user_point を 0 にして5回目（サブスク超過＆残高不足）→ HTTP 400
+        with test_session_factory() as db:
+            buyer_user = db.scalar(
+                select(User).where(User.user_code == users["buyer"]["user_code"])
+            )
+            buyer_user.user_point = 0
+            db.commit()
+
+        client.post(
+            f"/api/chats/{chat_code}/messages",
+            headers=users["buyer"]["headers"],
+            json={"message": "残高不足テスト"},
+        )
+        r5 = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze",
+            headers=users["buyer"]["headers"],
+        )
+        assert r5.status_code == 400
+        assert "10pt" in r5.json()["detail"]
+
+
+def test_ai_token_bomb_truncation_global_limit_kill_switch_and_penalty(
+    client,
+    test_session_factory,
+):
+    """Bot・悪質ユーザー向け防御層をまとめて検証する"""
+    from datetime import datetime, timedelta, timezone
+
+    from app.core.config import settings
+    from app.penalties.service import create_penalty_record
+    from app.users.models import User
+
+    users, letter_id, matching_id = _setup_chat_scenario(client, test_session_factory)
+    chat_code = client.post(
+        "/api/chats",
+        headers=users["buyer"]["headers"],
+        json={"matching_id": matching_id},
+    ).json()["chat_code"]
+
+    for i in range(6):
+        client.post(
+            f"/api/chats/{chat_code}/messages",
+            headers=users["buyer"]["headers"],
+            json={"message": f"MSG{i}_" + ("あ" * 120)},
+        )
+
+    mock_conv_json = {
+        "summary_points": ["要約テスト"],
+        "overall_evaluation": "良い",
+        "embrace_score": 80,
+        "empathy_score": 80,
+        "logic_score": 80,
+        "personality_type": "安定タイプ",
+        "personality_description": "安定した対話です。",
+        "title_badge": "聞き上手",
+    }
+
+    with (
+        patch.object(settings, "ai_max_conversation_messages", 3),
+        patch.object(settings, "ai_max_conversation_chars", 200),
+        patch(
+            "app.ai_analysis.service.generate_json_with_gemini",
+            return_value=mock_conv_json,
+        ) as mock_gemini,
+    ):
+        res = client.post(
+            f"/api/ai/matchings/{matching_id}/analyze",
+            headers=users["buyer"]["headers"],
+        )
+        assert res.status_code == 200
+        sent_prompt = mock_gemini.call_args.kwargs["prompt"]
+        assert "MSG5_" in sent_prompt
+        assert "MSG0_" not in sent_prompt
+
+    with (
+        patch.object(settings, "ai_global_daily_limit", 1),
+        patch(
+            "app.ai_analysis.service.generate_json_with_gemini",
+            return_value={"risk_level": 1, "risk_reason": "OK"},
+        ),
+    ):
+        global_over = client.post(
+            f"/api/ai/letters/{letter_id}/analyze",
+            headers=users["seller"]["headers"],
+        )
+        assert global_over.status_code == 429
+
+    with patch.object(settings, "ai_analysis_enabled", False):
+        disabled_res = client.post(
+            f"/api/ai/letters/{letter_id}/analyze",
+            headers=users["seller"]["headers"],
+        )
+        assert disabled_res.status_code == 503
+
+    with test_session_factory() as db:
+        seller_user = db.scalar(
+            select(User).where(User.user_code == users["seller"]["user_code"])
+        )
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        create_penalty_record(
+            db=db,
+            user_id=seller_user.user_id,
+            penalty_type=2,
+            reason="不適切なAI分析の連続利用",
+            start_at=now - timedelta(minutes=5),
+            end_at=now + timedelta(days=7),
+        )
+
+    usage_pen = client.get("/api/ai/usage", headers=users["seller"]["headers"])
+    assert usage_pen.status_code == 200
+    assert usage_pen.json()["is_penalized"] is True
+    assert "不適切なAI分析" in usage_pen.json()["penalty_reason"]
+
+    penalized_res = client.post(
+        f"/api/ai/letters/{letter_id}/analyze",
+        headers=users["seller"]["headers"],
+    )
+    assert penalized_res.status_code == 403
+    assert "ペナルティ" in penalized_res.json()["detail"]
+
+
+def test_auth_ip_rate_limits_for_register_and_login(client):
+    """
+    ボット入口対策（IP別レート制限）を検証する：
+    1. 新規登録（POST /api/users/register）が上限超過で HTTP 429
+    2. ログイン失敗（POST /api/users/login）が上限超過で HTTP 429
+    """
+    from app.core.config import settings
+
+    suffix = uuid.uuid4().hex
+    ip_headers = {"X-Forwarded-For": f"203.0.113.{uuid.uuid4().int % 200 + 1}"}
+
+    # 1. 新規登録のIP制限（上限2回 → 3回目で 429）
+    with patch.object(settings, "auth_register_rate_limit_max_requests", 2):
+        for idx in range(2):
+            r = client.post(
+                "/api/users/register",
+                headers=ip_headers,
+                json={
+                    "email": f"bot_reg_{idx}_{suffix}@example.com",
+                    "password": "Password123",
+                    "nickname": f"登録テスト{idx}",
+                },
+            )
+            assert r.status_code == 201
+
+        r_blocked = client.post(
+            "/api/users/register",
+            headers=ip_headers,
+            json={
+                "email": f"bot_reg_blocked_{suffix}@example.com",
+                "password": "Password123",
+                "nickname": "ブロック対象",
+            },
+        )
+        assert r_blocked.status_code == 429
+
+    # 2. ログイン失敗のIP制限（上限2回 → 3回目で 429）
+    with patch.object(settings, "auth_login_rate_limit_max_requests", 2):
+        for _ in range(2):
+            fail = client.post(
+                "/api/users/login",
+                headers=ip_headers,
+                json={
+                    "email": f"bot_reg_0_{suffix}@example.com",
+                    "password": "WrongPassword999",
+                },
+            )
+            assert fail.status_code == 401
+
+        locked = client.post(
+            "/api/users/login",
+            headers=ip_headers,
+            json={
+                "email": f"bot_reg_0_{suffix}@example.com",
+                "password": "Password123",
+            },
+        )
+        assert locked.status_code == 429

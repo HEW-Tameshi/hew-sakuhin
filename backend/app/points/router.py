@@ -105,7 +105,7 @@ def get_point_history(
     records = list_point_histories(db=db, user=current_user)
     return [
         PointHistoryItemResponse(
-            point_history_code=r.point_history_code,
+            point_history_id=r.point_history_id,
             point=r.point,
             point_type=r.point_type,
             point_type_label=POINT_TYPE_LABELS.get(r.point_type, "その他"),
@@ -134,8 +134,8 @@ def charge_user_points(
         payment_method=request.payment_method,
     )
     return PointChargeResponse(
-        payment_code=payment.payment_code,
-        point_history_code=history.point_history_code,
+        payment_id=payment.payment_id,
+        point_history_id=history.point_history_id,
         charged_points=history.point,
         paid_amount_yen=payment.amount,
         balance_after=balance_after,

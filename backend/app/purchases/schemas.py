@@ -2,7 +2,8 @@
 購入・取引（マッチング）機能 入出力スキーマ定義モジュール（app/purchases/schemas.py）
 
 【このファイルの役割】
-- Pydantic を用いて、レター購入APIおよび購入に基づくマッチング管理APIのリクエスト・レスポンスを定義する。
+- 新DB仕様（purchase_id / matching_id / letter_id 整数ID）に準拠した
+  レター購入・マッチング管理APIのリクエスト・レスポンスを定義する。
 """
 
 from datetime import datetime
@@ -11,37 +12,21 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class PurchaseCreateRequest(BaseModel):
-    """
-    レター購入API（POST /api/purchases）のリクエストスキーマ
-    """
+    """レター購入API（POST /api/purchases）のリクエストスキーマ"""
 
-    # 購入対象の感情レターコード（例：L000000001）
-    letter_code: str = Field(
+    letter_id: int = Field(
         ...,
-        min_length=1,
-        max_length=10,
-        description="購入対象のレターコード（L + 9文字）",
+        ge=1,
+        description="購入対象の感情レターID",
     )
-
-    @field_validator("letter_code")
-    @classmethod
-    def validate_letter_code(cls, value: str) -> str:
-        """レターコードの前後空白を除去し、空文字でないことを確認する。"""
-        value = value.strip()
-        if not value:
-            raise ValueError("購入するレターコードを指定してください")
-        return value
 
 
 class PurchaseCreateResponse(BaseModel):
-    """
-    レター購入API（POST /api/purchases）のレスポンススキーマ
-    購入履歴コードと、購入に基づいて成立したマッチングコードを返す。
-    """
+    """レター購入API（POST /api/purchases）のレスポンススキーマ"""
 
-    purchase_code: str
-    matching_code: str
-    letter_code: str
+    purchase_id: int
+    matching_id: int
+    letter_id: int
     seller_code: str
     buyer_code: str
     title: str
@@ -53,11 +38,11 @@ class PurchaseCreateResponse(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "purchase_code": "P0000000001",
-                    "matching_code": "M000000001",
-                    "letter_code": "L000000001",
-                    "seller_code": "U000001",
-                    "buyer_code": "U000002",
+                    "purchase_id": 1,
+                    "matching_id": 1,
+                    "letter_id": 1,
+                    "seller_code": "M000001",
+                    "buyer_code": "M000002",
                     "title": "嬉しい出来事を聞いてほしい",
                     "purchase_point": 150,
                     "matching_status": 1,
@@ -69,14 +54,11 @@ class PurchaseCreateResponse(BaseModel):
 
 
 class PurchaseDetailResponse(BaseModel):
-    """
-    購入履歴一覧取得API（GET /api/purchases）および
-    購入詳細取得API（GET /api/purchases/{purchase_code}）のレスポンススキーマ
-    """
+    """購入履歴一覧・詳細APIのレスポンススキーマ"""
 
-    purchase_code: str
-    matching_code: str
-    letter_code: str
+    purchase_id: int
+    matching_id: int
+    letter_id: int
     seller_code: str
     seller_nickname: str
     buyer_code: str
@@ -92,15 +74,11 @@ class PurchaseDetailResponse(BaseModel):
 
 
 class MatchingDetailResponse(BaseModel):
-    """
-    マッチング一覧取得API（GET /api/purchases/matchings）および
-    マッチング詳細取得API（GET /api/purchases/matchings/{matching_code}）のレスポンススキーマ
-    出品者・購入者の双方から取引状況を確認するために使用する。
-    """
+    """マッチング一覧・詳細APIのレスポンススキーマ"""
 
-    matching_code: str
-    purchase_code: str
-    letter_code: str
+    matching_id: int
+    purchase_id: int
+    letter_id: int
     seller_code: str
     seller_nickname: str
     buyer_code: str
@@ -112,21 +90,13 @@ class MatchingDetailResponse(BaseModel):
     desired_duration: int
     purchase_point: int
     matching_status: int
-    user_role: str  # "seller"（自分が出品者）または "buyer"（自分が購入者）
+    user_role: str  # "seller" または "buyer"
     created_at: datetime
     completed_at: datetime | None = None
 
 
 class MatchingStatusUpdateRequest(BaseModel):
-    """
-    マッチング状態更新API（PATCH /api/purchases/matchings/{matching_code}/status）のリクエストスキーマ
-
-    【更新可能な status 値】
-    - 2: 対話準備中
-    - 3: 対話中
-    - 4: 取引完了（completed_at を記録）
-    - 5: 取引キャンセル
-    """
+    """マッチング状態更新API（PATCH /api/purchases/matchings/{matching_id}/status）のリクエストスキーマ"""
 
     status: int = Field(
         ...,

@@ -40,6 +40,7 @@ from app.chats.service import (
 from app.chats.ws_manager import chat_ws_manager
 from app.core.auth import authenticate_jwt_token, get_current_user
 from app.core.database import get_db
+from app.penalties.service import ensure_user_not_feature_restricted
 from app.users.models import User
 
 router = APIRouter(
@@ -64,8 +65,8 @@ def _to_chat_room_response(row: tuple, current_user: User) -> ChatRoomResponse:
 
     return ChatRoomResponse(
         chat_code=chat.chat_code,
-        matching_code=matching.matching_code,
-        letter_code=letter.letter_code,
+        matching_id=matching.matching_id,
+        letter_id=letter.letter_id,
         title=letter.title,
         seller_code=seller.user_code,
         seller_nickname=seller_profile.nickname,
@@ -89,13 +90,11 @@ def create_or_get_chat(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    マッチングコードに対応するチャットルームを作成する（既に存在する場合は既存ルームを 200 OK で返す）。
-    """
+    """マッチングIDに対応するチャットルームを作成する（既に存在する場合は既存ルームを 200 OK で返す）。"""
     try:
         result = get_or_create_chat_room(
             db=db,
-            matching_code=request.matching_code,
+            matching_id=request.matching_id,
             current_user=current_user,
         )
         if result is None:
@@ -231,6 +230,11 @@ async def create_message(
     同時に、該当チャットルームへ WebSocket 接続中のクライアントへリアルタイム配信する。
     """
     try:
+        ensure_user_not_feature_restricted(
+            db=db,
+            user_id=current_user.user_id,
+            feature_name="チャット送信機能",
+        )
         result = send_chat_message(
             db=db,
             chat_code=chat_code,

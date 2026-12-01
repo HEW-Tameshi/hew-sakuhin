@@ -47,8 +47,8 @@ def test_google_register_and_login_success(client, test_session_factory):
             reg_data = reg_res.json()
 
             user_code = reg_data["user_code"]
-            assert user_code.startswith("U")
-            assert reg_data["profile_code"].startswith("P")
+            assert user_code.startswith("M")
+            assert isinstance(reg_data["profile_id"], int)
             assert reg_data["email"] == email
             assert reg_data["nickname"] == "Googleテストユーザー"
             assert reg_data["profile_image"] == "https://example.com/avatar.png"

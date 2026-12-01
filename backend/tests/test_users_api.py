@@ -2,10 +2,12 @@ import uuid
 
 from sqlalchemy import delete, select
 
+from app.core.account_status import is_user_deleted
 from app.core.security import decode_access_token
+from app.core.token_store import revoked_token_store
 from app.post.models import EmotionCategory, EmotionLetter
 from app.purchases.models import LetterPurchase, Matching
-from app.users.models import Profile, RevokedToken, User
+from app.users.models import Profile, User
 
 
 def test_register_and_login(client, test_session_factory):
@@ -34,7 +36,7 @@ def test_register_and_login(client, test_session_factory):
         assert register_data["email"] == email
         assert register_data["nickname"] == "自動テストユーザー"
         assert user_code
-        assert register_data["profile_code"]
+        assert isinstance(register_data["profile_id"], int)
 
         # 同じメールアドレスでの重複登録
         duplicate_response = client.post(
@@ -193,13 +195,7 @@ def test_logout_revokes_token(client, test_session_factory):
         )
         assert logout_response.status_code == 200
 
-        with test_session_factory() as db:
-            revoked = db.scalar(
-                select(RevokedToken).where(
-                    RevokedToken.jti == jti
-                )
-            )
-            assert revoked is not None
+        assert revoked_token_store.is_revoked(jti) is True
 
         me_response = client.get(
             "/api/users/me",
@@ -208,17 +204,7 @@ def test_logout_revokes_token(client, test_session_factory):
         assert me_response.status_code == 401
 
     finally:
-        # テスト用DBのデータを後片付けする
         with test_session_factory() as db:
-            if jti is not None:
-                revoked = db.scalar(
-                    select(RevokedToken).where(
-                        RevokedToken.jti == jti
-                    )
-                )
-                if revoked is not None:
-                    db.delete(revoked)
-
             user = db.scalar(
                 select(User).where(User.email == email)
             )
@@ -296,8 +282,7 @@ def test_delete_account(client, test_session_factory):
             select(User).where(User.user_code == register_response.json()["user_code"])
         )
         assert user is not None
-        assert user.account_status == 2
-        assert user.deleted_at is not None
+        assert is_user_deleted(user) is True
 
         profile = db.scalar(
             select(Profile).where(Profile.user_id == user.user_id)
@@ -450,7 +435,6 @@ def test_delete_account_cancels_active_matching(
             assert buyer is not None
 
             active_letter = EmotionLetter(
-                letter_code=f"L{suffix[:9]}",
                 seller_id=seller.user_id,
                 category_id=category.category_id,
                 title="進行中テスト",
@@ -460,7 +444,6 @@ def test_delete_account_cancels_active_matching(
                 status=1,
             )
             completed_letter = EmotionLetter(
-                letter_code=f"M{suffix[:9]}",
                 seller_id=seller.user_id,
                 category_id=category.category_id,
                 title="完了済みテスト",
@@ -478,13 +461,11 @@ def test_delete_account_cancels_active_matching(
             ]
 
             active_purchase = LetterPurchase(
-                purchase_code=f"P{suffix[:10]}",
                 letter_id=active_letter.letter_id,
                 buyer_id=buyer.user_id,
                 purchase_point=10,
             )
             completed_purchase = LetterPurchase(
-                purchase_code=f"Q{suffix[:10]}",
                 letter_id=completed_letter.letter_id,
                 buyer_id=buyer.user_id,
                 purchase_point=10,
@@ -498,14 +479,12 @@ def test_delete_account_cancels_active_matching(
             ]
 
             active_matching = Matching(
-                matching_code=f"A{suffix[:9]}",
                 purchase_id=active_purchase.purchase_id,
                 seller_id=seller.user_id,
                 buyer_id=buyer.user_id,
                 status=3,
             )
             completed_matching = Matching(
-                matching_code=f"B{suffix[:9]}",
                 purchase_id=completed_purchase.purchase_id,
                 seller_id=seller.user_id,
                 buyer_id=buyer.user_id,
@@ -541,7 +520,7 @@ def test_delete_account_cancels_active_matching(
             assert completed_matching.status == 4
             assert active_letter.status == 4
             assert completed_letter.status == 4
-            assert seller.account_status == 2
+            assert is_user_deleted(seller) is True
 
     finally:
         # 作成したテストデータだけを外部キーの依存順に削除
@@ -668,7 +647,6 @@ def test_delete_buyer_account_cancels_active_matching(
             assert buyer is not None
 
             letter = EmotionLetter(
-                letter_code=f"L{suffix[:9]}",
                 seller_id=seller.user_id,
                 category_id=category_id,
                 title="購入者退会テスト",
@@ -682,7 +660,6 @@ def test_delete_buyer_account_cancels_active_matching(
             letter_ids.append(letter.letter_id)
 
             purchase = LetterPurchase(
-                purchase_code=f"P{suffix[:10]}",
                 letter_id=letter.letter_id,
                 buyer_id=buyer.user_id,
                 purchase_point=10,
@@ -692,7 +669,6 @@ def test_delete_buyer_account_cancels_active_matching(
             purchase_ids.append(purchase.purchase_id)
 
             matching = Matching(
-                matching_code=f"A{suffix[:9]}",
                 purchase_id=purchase.purchase_id,
                 seller_id=seller.user_id,
                 buyer_id=buyer.user_id,
@@ -734,11 +710,11 @@ def test_delete_buyer_account_cancels_active_matching(
 
             # 出品者は有効なまま
             assert seller is not None
-            assert seller.account_status == 1
+            assert is_user_deleted(seller) is False
 
             # 購入者は退会済み
             assert buyer is not None
-            assert buyer.account_status == 2
+            assert is_user_deleted(buyer) is True
 
     finally:
         # このテストで作成したデータだけを削除

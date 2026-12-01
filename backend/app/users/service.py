@@ -3,8 +3,8 @@
 
 【このファイルの役割】
 - 会員登録、ログイン認証、Google認証、プロフィール編集、パスワード変更/設定、
-  退会（論理削除・関連データ停止・サブスク解約・進行中通話終了・匿名化）の業務処理とDB操作を担当する。
-- ルーター（router.py）から呼び出され、トランザクション管理（flush / commit / rollback）を行う。
+  退会（論理削除・匿名化・関連取引/出品/通話/サブスク整理）の業務処理とDB操作を担当する。
+- 新DB仕様（m_profile.profile_code なし、m_user.user_point 追加、account_status/deleted_at なし）に完全準拠。
 """
 
 from datetime import date, datetime, timezone
@@ -16,12 +16,12 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.calls.models import Call
+from app.core.account_status import is_user_banned, is_user_deleted
 from app.points.models import Subscription
 from app.post.models import EmotionLetter
 from app.purchases.models import LetterPurchase, Matching
 from app.users.models import Profile, User
 
-# Argon2等を用いた推奨設定のパスワードハッシュ化インスタンス
 password_hash = PasswordHash.recommended()
 
 
@@ -30,15 +30,18 @@ class PasswordChangeError(ValueError):
     pass
 
 
-def generate_code(prefix: str) -> str:
+class UserBannedError(PermissionError):
+    """BAN済み（t_penalty.penalty_type == 4）アカウントによるログイン試行時の例外"""
+    pass
+
+
+def generate_code(prefix: str = "M") -> str:
     """
-    指定されたプレフィックス（'U' または 'P'）+ ランダム英大文字・数字6文字の
+    指定されたプレフィックス（既定 'M'）+ ランダム英大文字・数字6文字の
     計7文字の一意コードを生成する。
     """
     characters = string.ascii_uppercase + string.digits
-    return prefix + "".join(
-        secrets.choice(characters) for _ in range(6)
-    )
+    return prefix + "".join(secrets.choice(characters) for _ in range(6))
 
 
 def register_user(
@@ -47,55 +50,34 @@ def register_user(
     password: str,
     nickname: str,
 ) -> tuple[User, Profile]:
-    """
-    会員（m_user）とプロフィール（m_profile）を1トランザクションで登録する。
-    """
+    """会員（m_user）とプロフィール（m_profile）を1トランザクションで登録する。"""
     try:
-        # 1. メールアドレスの重複確認
-        existing_user = db.scalar(
-            select(User).where(User.email == email)
-        )
+        existing_user = db.scalar(select(User).where(User.email == email))
         if existing_user:
             raise ValueError("このメールアドレスは既に登録されています")
 
-        # 2. パスワードをハッシュ化
         hashed_password = password_hash.hash(password)
 
-        # 3. 一意コードを生成（衝突時は1回再生成）
-        user_code = generate_code("U")
-        profile_code = generate_code("P")
+        user_code = generate_code("M")
+        if db.scalar(select(User.user_id).where(User.user_code == user_code)):
+            user_code = generate_code("M")
 
-        if db.scalar(
-            select(User.user_id).where(User.user_code == user_code)
-        ):
-            user_code = generate_code("U")
-
-        if db.scalar(
-            select(Profile.profile_id).where(
-                Profile.profile_code == profile_code
-            )
-        ):
-            profile_code = generate_code("P")
-
-        # 4. 会員情報（m_user）を登録し、flush()で自動採番された user_id を取得
         user = User(
             user_code=user_code,
             email=email,
             password=hashed_password,
+            user_point=0,
         )
         db.add(user)
         db.flush()
 
-        # 5. プロフィール情報（m_profile）を登録
         profile = Profile(
-            profile_code=profile_code,
             user_id=user.user_id,
             nickname=nickname,
             delivery_rank_id=None,
         )
         db.add(profile)
 
-        # 6. トランザクション確定
         db.commit()
         db.refresh(user)
         db.refresh(profile)
@@ -112,18 +94,19 @@ def authenticate_user(
     email: str,
     password: str,
 ) -> tuple[User, Profile] | None:
-    """有効な会員のメールアドレスとパスワードを検証する。"""
+    """有効な会員のメールアドレスとパスワードを検証する（BAN済みは UserBannedError）。"""
     user = db.scalar(select(User).where(User.email == email))
 
-    if user is None or user.account_status != 1:
+    if user is None or is_user_deleted(user):
         return None
 
     if not password_hash.verify(password, user.password):
         return None
 
-    profile = db.scalar(
-        select(Profile).where(Profile.user_id == user.user_id)
-    )
+    if is_user_banned(db=db, user_id=user.user_id):
+        raise UserBannedError("このアカウントは規約違反によりBAN（利用停止）されています")
+
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.user_id))
     if profile is None:
         return None
 
@@ -137,10 +120,7 @@ def register_user_with_google(
     google_name: str | None = None,
     profile_image: str | None = None,
 ) -> tuple[User, Profile]:
-    """
-    Google認証で検証済みのメールアドレスを使用して、会員（m_user）とプロフィール（m_profile）を
-    1トランザクションで登録する。
-    """
+    """Google認証で検証済みのメールアドレスを使用して、会員とプロフィールを1トランザクションで登録する。"""
     try:
         existing_user = db.scalar(select(User).where(User.email == email))
         if existing_user:
@@ -160,27 +140,20 @@ def register_user_with_google(
 
         hashed_password = password_hash.hash(secrets.token_urlsafe(48))
 
-        user_code = generate_code("U")
-        profile_code = generate_code("P")
-
+        user_code = generate_code("M")
         if db.scalar(select(User.user_id).where(User.user_code == user_code)):
-            user_code = generate_code("U")
-
-        if db.scalar(
-            select(Profile.profile_id).where(Profile.profile_code == profile_code)
-        ):
-            profile_code = generate_code("P")
+            user_code = generate_code("M")
 
         user = User(
             user_code=user_code,
             email=email,
             password=hashed_password,
+            user_point=0,
         )
         db.add(user)
         db.flush()
 
         profile = Profile(
-            profile_code=profile_code,
             user_id=user.user_id,
             nickname=resolved_nickname,
             profile_image=resolved_image,
@@ -203,15 +176,16 @@ def authenticate_user_with_google(
     db: Session,
     email: str,
 ) -> tuple[User, Profile] | None:
-    """Google認証で検証済みのメールアドレスを使って、有効な会員を検索する。"""
+    """Google認証で検証済みのメールアドレスを使って、有効な会員を検索する（BAN済みは UserBannedError）。"""
     user = db.scalar(select(User).where(User.email == email))
 
-    if user is None or user.account_status != 1:
+    if user is None or is_user_deleted(user):
         return None
 
-    profile = db.scalar(
-        select(Profile).where(Profile.user_id == user.user_id)
-    )
+    if is_user_banned(db=db, user_id=user.user_id):
+        raise UserBannedError("このアカウントは規約違反によりBAN（利用停止）されています")
+
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.user_id))
     if profile is None:
         return None
 
@@ -223,19 +197,9 @@ def update_user_profile(
     user: User,
     fields_to_update: dict,
 ) -> tuple[User, Profile] | None:
-    """
-    ログイン中会員のプロフィール（m_profile）およびメールアドレス（m_user.email）を部分更新する。
-
-    【処理の実行順序】
-    1. m_profile を取得する（存在しなければ None）。
-    2. email の更新が指定された場合、他ユーザーと重複していないか確認する（重複時は ValueError）。
-    3. fields_to_update に含まれる項目のみを上書きする。
-    4. db.commit() で確定し、最新の (user, profile) を返す（例外時は db.rollback()）。
-    """
+    """ログイン中会員のプロフィール（m_profile）およびメールアドレス（m_user.email）を部分更新する。"""
     try:
-        profile = db.scalar(
-            select(Profile).where(Profile.user_id == user.user_id)
-        )
+        profile = db.scalar(select(Profile).where(Profile.user_id == user.user_id))
         if profile is None:
             return None
 
@@ -278,14 +242,7 @@ def change_user_password(
     current_password: str,
     new_password: str,
 ) -> None:
-    """
-    現在のパスワードを照合したうえで、新しいパスワードへ更新する。
-
-    【処理の実行順序】
-    1. 保存済みハッシュと current_password を照合する（不一致時は PasswordChangeError）。
-    2. current_password と new_password が同一でないか確認する（同一時は PasswordChangeError）。
-    3. new_password をハッシュ化して user.password を上書きし、db.commit() で確定する。
-    """
+    """現在のパスワードを照合したうえで、新しいパスワードへ更新する。"""
     try:
         if not password_hash.verify(current_password, user.password):
             raise PasswordChangeError("現在のパスワードが正しくありません")
@@ -308,10 +265,7 @@ def set_password_with_google(
     verified_google_email: str,
     new_password: str,
 ) -> None:
-    """
-    Google IDトークンで再認証したメールアドレスがログイン中ユーザーと一致することを確認し、
-    ログイン用の新パスワードを設定する（Google登録ユーザー向け）。
-    """
+    """Google IDトークンで再認証し、ログイン用の新パスワードを設定する。"""
     try:
         if verified_google_email.lower() != user.email.lower():
             raise PermissionError("ログイン中のアカウントと異なるGoogleアカウントです")
@@ -330,23 +284,13 @@ def delete_user_account(
     user: User,
 ) -> None:
     """
-    会員を退会（論理削除）し、出品停止・進行中取引のキャンセル・未終了通話の終了・
-    有効サブスクの自動解約・個人情報の匿名化を行う。
-
-    【処理の実行順序】
-    1. 退会者が関係する進行中の取引（t_matching.status in [1, 2, 3]）を取得する。
-    2. 対象取引がある場合、紐づくレターIDを取得し、進行中取引をキャンセル（status = 5）にする。
-       さらに、対象取引に未終了の通話（t_call.ended_at IS NULL）があれば終了日時・通話時間を記録する。
-    3. 退会者自身の出品中レター（t_emotion_letter.status == 1）を停止（status = 4）にする。
-    4. キャンセル対象取引に紐づくレターも停止（status = 4）にする。
-    5. 有効なサブスクリプション契約（t_subscription.status == 1）があれば自動解約（status = 2, end_date = 今日）にする。
-    6. m_user を退会済み（account_status = 2, deleted_at = now）にし、email・password を置換する。
-    7. m_profile のニックネーム・画像・自己紹介を匿名化する。
+    会員を退会（論理削除・匿名化）し、出品停止・進行中取引のキャンセル・未終了通話の終了・
+    有効サブスクの自動解約を行う。
+    ※新DB仕様（account_status/deleted_at なし）のため、email を
+      `deleted_<user_code>_<rand>@deleted.invalid` へ置換することで退会状態を表す。
     """
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     today = date.today()
-
-    # 1. 退会者が関係する進行中の取引IDを先に取得する（status 1, 2, 3 が進行中）
     active_statuses = [1, 2, 3]
 
     affected_matching_ids = db.scalars(
@@ -359,9 +303,7 @@ def delete_user_account(
         )
     ).all()
 
-    # 2. キャンセル対象の取引に紐づくレターID取得・取引キャンセル・未終了通話のクローズ
     affected_letter_ids = []
-
     if affected_matching_ids:
         affected_letter_ids = db.scalars(
             select(LetterPurchase.letter_id)
@@ -369,19 +311,15 @@ def delete_user_account(
                 Matching,
                 Matching.purchase_id == LetterPurchase.purchase_id,
             )
-            .where(
-                Matching.matching_id.in_(affected_matching_ids)
-            )
+            .where(Matching.matching_id.in_(affected_matching_ids))
         ).all()
 
-        # 進行中の取引をキャンセル（status = 5）
         db.execute(
             update(Matching)
             .where(Matching.matching_id.in_(affected_matching_ids))
             .values(status=5)
         )
 
-        # 未終了の通話があれば終了時刻と経過秒数を記録してクローズ
         active_calls = db.scalars(
             select(Call).where(
                 Call.matching_id.in_(affected_matching_ids),
@@ -394,7 +332,6 @@ def delete_user_account(
                 0, int((now - active_call.started_at).total_seconds())
             )
 
-    # 3. 退会者自身の出品中レターを停止（status = 4）
     db.execute(
         update(EmotionLetter)
         .where(
@@ -404,7 +341,6 @@ def delete_user_account(
         .values(status=4)
     )
 
-    # 4. キャンセル対象取引に紐づくレターも停止（status = 4）
     if affected_letter_ids:
         db.execute(
             update(EmotionLetter)
@@ -412,7 +348,6 @@ def delete_user_account(
             .values(status=4)
         )
 
-    # 5. 有効なサブスクリプション契約（t_subscription.status == 1）を自動解約
     db.execute(
         update(Subscription)
         .where(
@@ -422,17 +357,11 @@ def delete_user_account(
         .values(status=2, end_date=today)
     )
 
-    # 6. アカウント状態を退会済み（2）に変更し、退会日時・匿名化email・ランダムパスワードを設定
-    user.account_status = 2
-    user.deleted_at = now
-    user.email = f"deleted_{user.user_id}@invalid.local"
+    # 会員情報・プロフィールを匿名化（@deleted.invalid で退会済み判定）
+    user.email = f"deleted_{user.user_code}_{secrets.token_hex(4)}@deleted.invalid"
     user.password = password_hash.hash(secrets.token_urlsafe(48))
 
-    # 7. プロフィールを匿名化
-    profile = db.scalar(
-        select(Profile).where(Profile.user_id == user.user_id)
-    )
-
+    profile = db.scalar(select(Profile).where(Profile.user_id == user.user_id))
     if profile is not None:
         profile.nickname = "退会済みユーザー"
         profile.profile_image = None

@@ -67,22 +67,13 @@ def _build_chat_room_query():
 
 def get_or_create_chat_room(
     db: Session,
-    matching_code: str,
+    matching_id: int,
     current_user: User,
 ) -> tuple[tuple, bool] | None:
-    """
-    指定されたマッチング（matching_code）のチャットルームを取得する。未作成の場合は新規作成する。
-
-    【処理の実行順序】
-    1. matching_code で t_matching を検索する（未存在なら None）。
-    2. ログイン中ユーザーが当事者（seller_id または buyer_id）か確認する（第三者なら PermissionError）。
-    3. 既に t_chat が存在する場合はそのまま詳細情報を取得して (row, False) を返す。
-    4. 未作成の場合、取引が進行中（status in [1, 2, 3]）か確認し、chat_code を採番して t_chat へ登録・確定する。
-    5. 作成したチャットルーム詳細を (row, True) で返す。
-    """
+    """指定されたマッチングID（matching_id）のチャットルームを取得・新規作成する。"""
     try:
         matching = db.scalar(
-            select(Matching).where(Matching.matching_code == matching_code)
+            select(Matching).where(Matching.matching_id == matching_id)
         )
         if matching is None:
             return None

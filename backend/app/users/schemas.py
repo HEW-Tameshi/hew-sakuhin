@@ -77,7 +77,7 @@ class UserRegisterResponse(BaseModel):
     """
 
     user_code: str
-    profile_code: str
+    profile_id: int
     email: EmailStr
     nickname: str
 
@@ -85,8 +85,8 @@ class UserRegisterResponse(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "user_code": "U000001",
-                    "profile_code": "P000001",
+                    "user_code": "M000001",
+                    "profile_id": 1,
                     "email": "sample@example.com",
                     "nickname": "サンプル",
                 }
@@ -120,9 +120,10 @@ class UserLoginResponse(BaseModel):
     """
 
     user_code: str
-    profile_code: str
+    profile_id: int
     email: EmailStr
     nickname: str
+    user_point: int = 0
     access_token: str
     token_type: str = "bearer"
 
@@ -189,10 +190,11 @@ class GoogleAuthResponse(BaseModel):
     """
 
     user_code: str
-    profile_code: str
+    profile_id: int
     email: EmailStr
     nickname: str
     profile_image: str | None = None
+    user_point: int = 0
     access_token: str
     token_type: str = "bearer"
 
@@ -204,11 +206,12 @@ class UserMeResponse(BaseModel):
     """
 
     user_code: str
-    profile_code: str
+    profile_id: int
     email: EmailStr
     nickname: str
     profile_image: str | None = None
     introduction: str | None = None
+    user_point: int = 0
     delivery_rank_id: int | None = None
     delivery_rank_name: str | None = None
 

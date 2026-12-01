@@ -15,21 +15,11 @@ class ChatCreateRequest(BaseModel):
     チャットルーム作成・取得API（POST /api/chats）のリクエストスキーマ
     """
 
-    matching_code: str = Field(
+    matching_id: int = Field(
         ...,
-        min_length=1,
-        max_length=10,
-        description="チャットを開始するマッチングコード（M + 9文字）",
+        ge=1,
+        description="チャットを開始するマッチングID",
     )
-
-    @field_validator("matching_code")
-    @classmethod
-    def validate_matching_code(cls, value: str) -> str:
-        """マッチングコードの前後空白を除去し、空文字でないことを確認する。"""
-        value = value.strip()
-        if not value:
-            raise ValueError("マッチングコードを指定してください")
-        return value
 
 
 class ChatRoomResponse(BaseModel):
@@ -38,8 +28,8 @@ class ChatRoomResponse(BaseModel):
     """
 
     chat_code: str
-    matching_code: str
-    letter_code: str
+    matching_id: int
+    letter_id: int
     title: str
     seller_code: str
     seller_nickname: str
@@ -54,12 +44,12 @@ class ChatRoomResponse(BaseModel):
             "examples": [
                 {
                     "chat_code": "C000000001",
-                    "matching_code": "M000000001",
-                    "letter_code": "L000000001",
+                    "matching_id": 1,
+                    "letter_id": 1,
                     "title": "ちょっとだけ話を聞いてほしい",
-                    "seller_code": "U000001",
+                    "seller_code": "M000001",
                     "seller_nickname": "出品者ユーザー",
-                    "buyer_code": "U000002",
+                    "buyer_code": "M000002",
                     "buyer_nickname": "購入者ユーザー",
                     "matching_status": 1,
                     "user_role": "buyer",

@@ -57,16 +57,23 @@ def create_member_rank(
 
 def get_user_total_earned_points(db: Session, user_id: int) -> int:
     """
-    指定ユーザーの累計獲得ポイント（t_point_history.point > 0 の合計）を返す。
-    ※ポイント消費（マイナス）ではランクが下がらないよう、獲得分のみを集計する。
+    指定ユーザーの累計獲得ポイントを返す。
+    t_point_history の加算合計と m_user.user_point の大きい方を採用することで、
+    消費してもランクが下がらず、かつ初期データ（user_point のみ設定済みの会員）でも正確に判定できる。
     """
-    total = db.scalar(
-        select(func.coalesce(func.sum(PointHistory.point), 0)).where(
-            PointHistory.user_id == user_id,
-            PointHistory.point > 0,
+    history_earned = int(
+        db.scalar(
+            select(func.coalesce(func.sum(PointHistory.point), 0)).where(
+                PointHistory.user_id == user_id,
+                PointHistory.point > 0,
+            )
         )
+        or 0
     )
-    return int(total or 0)
+    current_point = int(
+        db.scalar(select(User.user_point).where(User.user_id == user_id)) or 0
+    )
+    return max(history_earned, current_point)
 
 
 def sync_user_rank_in_tx(

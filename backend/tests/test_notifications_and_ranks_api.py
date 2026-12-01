@@ -92,7 +92,7 @@ def test_ranks_auto_upgrade_and_notifications_flow(client, test_session_factory)
     assert ir_data["progress_percent"] == 0
 
     # 3. 出品（120pt）→ 購入者がチャージ＆購入 → 出品者が 120pt 獲得し Lv2 へ自動昇格＆購入通知+昇格通知生成
-    letter_code = client.post(
+    letter_id = client.post(
         "/api/posts",
         headers=seller["headers"],
         json={
@@ -105,16 +105,15 @@ def test_ranks_auto_upgrade_and_notifications_flow(client, test_session_factory)
             "call": "no",
             "express": "no",
         },
-    ).json()["letter_code"]
+    ).json()["letter_id"]
 
     client.post("/api/points/charge", headers=buyer["headers"], json={"points": 500})
-    matching_code = client.post(
+    matching_id = client.post(
         "/api/purchases",
         headers=buyer["headers"],
-        json={"letter_code": letter_code},
-    ).json()["matching_code"]
+        json={"letter_id": letter_id},
+    ).json()["matching_id"]
 
-    # 出品者の現在ランクが Lv2 になり、GET /api/users/me にも反映されていること
     upgraded_rank = client.get("/api/ranks/me", headers=seller["headers"]).json()
     assert upgraded_rank["total_earned_points"] == 120
     assert upgraded_rank["current_rank_name"] == f"Lv2_{suffix}"
@@ -125,11 +124,10 @@ def test_ranks_auto_upgrade_and_notifications_flow(client, test_session_factory)
     assert me_res.status_code == 200
     assert me_res.json()["delivery_rank_name"] == f"Lv2_{suffix}"
 
-    # 4. 購入者がチャット送信＆レビュー投稿 → 出品者へメッセージ通知・レビュー通知も届く
     chat_code = client.post(
         "/api/chats",
         headers=buyer["headers"],
-        json={"matching_code": matching_code},
+        json={"matching_id": matching_id},
     ).json()["chat_code"]
     client.post(
         f"/api/chats/{chat_code}/messages",
@@ -140,7 +138,7 @@ def test_ranks_auto_upgrade_and_notifications_flow(client, test_session_factory)
         "/api/reviews",
         headers=buyer["headers"],
         json={
-            "matching_code": matching_code,
+            "matching_id": matching_id,
             "rating": 5,
             "comment": "最高でした！",
             "tip_amount": 50,

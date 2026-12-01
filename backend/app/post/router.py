@@ -2,13 +2,13 @@
 出品機能 APIルーター定義モジュール（app/post/router.py）
 
 【このファイルの役割】
-- /api/posts 配下のエンドポイントを受け付ける：
-  1. POST   /api/posts               : 出品登録
-  2. GET    /api/posts               : 出品一覧取得（キーワード検索・感情/ポイント/時間絞り込み・並び替え対応）
-  3. GET    /api/posts/me            : 自分の出品履歴一覧取得（出品中・取引中・完了・取り下げ含む）
-  4. GET    /api/posts/{letter_code} : 出品詳細取得
-  5. PUT    /api/posts/{letter_code} : 出品編集
-  6. DELETE /api/posts/{letter_code} : 出品取り下げ
+- /api/posts 配下のエンドポイントを受け付ける（新DB仕様：letter_id 整数パス）：
+  1. POST   /api/posts             : 出品登録
+  2. GET    /api/posts             : 出品一覧取得（検索・絞り込み・並び替え対応）
+  3. GET    /api/posts/me          : 自分の出品履歴一覧取得
+  4. GET    /api/posts/{letter_id} : 出品詳細取得
+  5. PUT    /api/posts/{letter_id} : 出品編集
+  6. DELETE /api/posts/{letter_id} : 出品取り下げ
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user, get_optional_current_user
 from app.core.database import get_db
+from app.penalties.service import UserPenalizedError, ensure_user_not_feature_restricted
 from app.post.schemas import (
     EMOTION_CODE_MAP,
     PostCreateRequest,
@@ -28,14 +29,13 @@ from app.post.schemas import (
 from app.post.service import (
     cancel_emotion_letter,
     create_emotion_letter,
-    get_emotion_letter_by_code,
+    get_emotion_letter_by_id,
     list_emotion_letters,
     list_my_emotion_letters,
     update_emotion_letter,
 )
 from app.users.models import User
 
-# /api/posts プレフィックスを持つルーターを生成
 router = APIRouter(
     prefix="/api/posts",
     tags=["Posts"],
@@ -46,10 +46,9 @@ def _to_post_detail_response(
     row: tuple,
     current_user: User | None,
 ) -> PostDetailResponse:
-    """(EmotionLetter, User, Profile, EmotionCategory) タプルを PostDetailResponse へ変換する。"""
     letter, seller, profile, category = row
     return PostDetailResponse(
-        letter_code=letter.letter_code,
+        letter_id=letter.letter_id,
         seller_code=seller.user_code,
         seller_nickname=profile.nickname,
         category_code=category.category_code,
@@ -57,6 +56,8 @@ def _to_post_detail_response(
         title=letter.title,
         content=letter.content,
         desired_duration=letter.desired_duration,
+        start_at=letter.start_at,
+        delete_at=letter.delete_at,
         point=letter.point,
         status=letter.status,
         created_at=letter.created_at,
@@ -80,6 +81,11 @@ def create_post(
 ):
     """新規出品登録API（POST /api/posts）"""
     try:
+        ensure_user_not_feature_restricted(
+            db=db,
+            user_id=current_user.user_id,
+            feature_name="出品機能",
+        )
         letter, emotion_category = create_emotion_letter(
             db=db,
             seller=current_user,
@@ -88,18 +94,28 @@ def create_post(
             content=request.content,
             desired_duration=request.time,
             point=request.point,
+            start_at=request.start_at,
+            delete_at=request.delete_at,
         )
 
         return PostCreateResponse(
-            letter_code=letter.letter_code,
+            letter_id=letter.letter_id,
             seller_code=current_user.user_code,
             category_code=emotion_category.category_code,
             title=letter.title,
             content=letter.content,
             desired_duration=letter.desired_duration,
+            start_at=letter.start_at,
+            delete_at=letter.delete_at,
             point=letter.point,
             status=letter.status,
         )
+
+    except UserPenalizedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
 
     except ValueError as exc:
         raise HTTPException(
@@ -118,68 +134,36 @@ def create_post(
     "",
     response_model=list[PostDetailResponse],
     status_code=status.HTTP_200_OK,
-    summary="出品一覧・検索・絞り込みAPI",
+    summary="出品一覧取得API（検索・絞り込み・並び替え対応）",
 )
 def get_posts(
-    q: str | None = Query(
-        default=None,
-        description="キーワード検索（見出し・本文に部分一致）",
-    ),
-    emotion: str | None = Query(
-        default=None,
-        description="感情カテゴリ絞り込み（joy/angry/sad/fun または E01〜E04）",
-    ),
-    min_point: int | None = Query(
-        default=None,
-        ge=0,
-        description="最小ポイント",
-    ),
-    max_point: int | None = Query(
-        default=None,
-        ge=0,
-        description="最大ポイント",
-    ),
-    min_duration: int | None = Query(
-        default=None,
-        ge=1,
-        description="最小希望時間（分）",
-    ),
-    max_duration: int | None = Query(
-        default=None,
-        ge=1,
-        description="最大希望時間（分）",
-    ),
-    sort: str = Query(
-        default="newest",
-        description="並び替え（newest: 新着順 / point_asc: ポイント安い順 / point_desc: ポイント高い順）",
-    ),
+    q: str | None = Query(default=None, max_length=100, description="キーワード検索"),
+    emotion: str | None = Query(default=None, description="感情絞り込み（joy/angry/sad/fun または E01〜E04）"),
+    min_point: int | None = Query(default=None, ge=0, description="下限ポイント"),
+    max_point: int | None = Query(default=None, ge=0, description="上限ポイント"),
+    min_duration: int | None = Query(default=None, ge=1, description="下限希望時間（分）"),
+    max_duration: int | None = Query(default=None, ge=1, description="上限希望時間（分）"),
+    sort: str = Query(default="newest", description="並び替え（newest / point_asc / point_desc）"),
     current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    出品一覧・検索・絞り込みAPI（GET /api/posts）
-
-    【処理の実行順序】
-    1. クエリパラメータの感情指定（emotion）や並び替え（sort）を検証・正規化する。
-    2. list_emotion_letters サービスを呼び出し、条件に一致する出品中レターを取得する。
-    3. 各レコードに is_owner を付与して返す（HTTP 200 OK）。
-    """
-    keyword = q.strip() if q else None
-
+    """出品一覧取得API（GET /api/posts）"""
     category_code = None
     if emotion is not None and emotion.strip():
         category_code = EMOTION_CODE_MAP.get(emotion.strip())
         if category_code is None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="正しい感情カテゴリを指定してください（joy, angry, sad, fun または E01〜E04）",
+                detail="emotion には joy, angry, sad, fun または E01〜E04 を指定してください",
             )
 
     if sort not in ("newest", "point_asc", "point_desc"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="並び替えには newest, point_asc, point_desc のいずれかを指定してください",
+            detail="sort には newest, point_asc, point_desc のいずれかを指定してください",
         )
+
+    keyword = q.strip() if q else None
 
     rows = list_emotion_letters(
         db=db,
@@ -191,7 +175,6 @@ def get_posts(
         max_duration=max_duration,
         sort=sort,
     )
-
     return [_to_post_detail_response(row, current_user) for row in rows]
 
 
@@ -202,21 +185,11 @@ def get_posts(
     summary="自分の出品履歴一覧取得API",
 )
 def get_my_posts(
-    letter_status: int | None = Query(
-        default=None,
-        alias="status",
-        ge=1,
-        le=4,
-        description="出品状態での絞り込み（1:出品中 / 2:取引中 / 3:完了 / 4:取り下げ・停止）",
-    ),
+    letter_status: int | None = Query(default=None, alias="status", ge=1, le=4, description="ステータス絞り込み（1〜4）"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    自分の出品履歴一覧取得API（GET /api/posts/me）
-    profile.html の「出品履歴」画面向けに、ログイン中ユーザー自身の出品を全ステータス含めて返す。
-    ※ /{letter_code} より前に定義することで "me" がレターコードと誤認されるのを防ぐ。
-    """
+    """自分の出品履歴一覧取得API（GET /api/posts/me）"""
     rows = list_my_emotion_letters(
         db=db,
         seller=current_user,
@@ -226,56 +199,52 @@ def get_my_posts(
 
 
 @router.get(
-    "/{letter_code}",
+    "/{letter_id}",
     response_model=PostDetailResponse,
     status_code=status.HTTP_200_OK,
     summary="出品詳細取得API",
 )
 def get_post_detail(
-    letter_code: str,
+    letter_id: int,
     current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
-    """出品詳細取得API（GET /api/posts/{letter_code}）"""
-    result = get_emotion_letter_by_code(
-        db=db,
-        letter_code=letter_code,
-    )
-
-    if result is None:
+    """出品詳細取得API（GET /api/posts/{letter_id}）"""
+    row = get_emotion_letter_by_id(db=db, letter_id=letter_id)
+    if row is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="指定された出品が見つかりません",
         )
-
-    return _to_post_detail_response(result, current_user)
+    return _to_post_detail_response(row, current_user)
 
 
 @router.put(
-    "/{letter_code}",
+    "/{letter_id}",
     response_model=PostCreateResponse,
     status_code=status.HTTP_200_OK,
     summary="出品編集API",
 )
 def update_post(
-    letter_code: str,
+    letter_id: int,
     request: PostUpdateRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """出品編集API（PUT /api/posts/{letter_code}）"""
+    """出品編集API（PUT /api/posts/{letter_id}）"""
     try:
         result = update_emotion_letter(
             db=db,
-            letter_code=letter_code,
+            letter_id=letter_id,
             current_user=current_user,
             category_code=request.emotion,
             title=request.title,
             content=request.content,
             desired_duration=request.time,
             point=request.point,
+            start_at=request.start_at,
+            delete_at=request.delete_at,
         )
-
         if result is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -283,14 +252,15 @@ def update_post(
             )
 
         letter, emotion_category = result
-
         return PostCreateResponse(
-            letter_code=letter.letter_code,
+            letter_id=letter.letter_id,
             seller_code=current_user.user_code,
             category_code=emotion_category.category_code,
             title=letter.title,
             content=letter.content,
             desired_duration=letter.desired_duration,
+            start_at=letter.start_at,
+            delete_at=letter.delete_at,
             point=letter.point,
             status=letter.status,
         )
@@ -309,24 +279,23 @@ def update_post(
 
 
 @router.delete(
-    "/{letter_code}",
+    "/{letter_id}",
     response_model=PostDeleteResponse,
     status_code=status.HTTP_200_OK,
     summary="出品取り下げAPI",
 )
 def delete_post(
-    letter_code: str,
+    letter_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """出品取り下げAPI（DELETE /api/posts/{letter_code}）"""
+    """出品取り下げAPI（DELETE /api/posts/{letter_id}）"""
     try:
         letter = cancel_emotion_letter(
             db=db,
-            letter_code=letter_code,
+            letter_id=letter_id,
             current_user=current_user,
         )
-
         if letter is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -335,7 +304,7 @@ def delete_post(
 
         return PostDeleteResponse(
             message="出品を取り下げました",
-            letter_code=letter.letter_code,
+            letter_id=letter.letter_id,
         )
 
     except PermissionError as exc:

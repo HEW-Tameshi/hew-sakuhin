@@ -201,7 +201,7 @@ def test_delete_account_cancels_subscription_and_ends_active_call(client, test_s
     sub_code = sub_res.json()["subscription_code"]
 
     # 出品→購入→通話開始
-    letter_code = client.post(
+    letter_id = client.post(
         "/api/posts",
         headers=seller["headers"],
         json={
@@ -214,19 +214,19 @@ def test_delete_account_cancels_subscription_and_ends_active_call(client, test_s
             "call": "yes",
             "express": "no",
         },
-    ).json()["letter_code"]
+    ).json()["letter_id"]
 
-    matching_code = client.post(
+    matching_id = client.post(
         "/api/purchases",
         headers=buyer["headers"],
-        json={"letter_code": letter_code},
-    ).json()["matching_code"]
+        json={"letter_id": letter_id},
+    ).json()["matching_id"]
 
-    call_code = client.post(
+    call_id = client.post(
         "/api/calls/start",
         headers=buyer["headers"],
-        json={"matching_code": matching_code, "communication_type": 1},
-    ).json()["call_code"]
+        json={"matching_id": matching_id, "communication_type": 1},
+    ).json()["call_id"]
 
     # 購入者が退会
     del_res = client.delete("/api/users/me", headers=buyer["headers"])
@@ -241,7 +241,7 @@ def test_delete_account_cancels_subscription_and_ends_active_call(client, test_s
         assert sub.status == 2
         assert sub.end_date is not None
 
-        call = db.scalar(select(Call).where(Call.call_code == call_code))
+        call = db.scalar(select(Call).where(Call.call_id == call_id))
         assert call is not None
         assert call.ended_at is not None
         assert call.duration is not None
