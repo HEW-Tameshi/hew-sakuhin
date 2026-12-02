@@ -61,8 +61,45 @@ $(document).ready(function () {
 
     // 感情
     let selectedColor = '#b9b5ee';
-    let selectedImage = 'images/happy.jpg';
+    let selectedImage = 'images/joy.png';
     let selectedEmotion = '';
+
+    // プレビューカードのヤギもホバー時に耳がピクピク動くように設定
+    const PREVIEW_GOAT_HOVER_MAP = {
+        'images/joy.png': 'images/joy_hover.png',
+        'images/happy.jpg': 'images/joy_hover.png',
+        'images/fun.png': 'images/fun_hover.png',
+        'images/normal.png': 'images/normal_hover.png',
+        'images/sad.png': 'images/sad_hover.png',
+        'images/angry.jpg': 'images/angry_hover.png',
+    };
+    Object.values(PREVIEW_GOAT_HOVER_MAP).forEach(function (src) {
+        const preImg = new Image();
+        preImg.src = src;
+    });
+
+    let previewGoatTimer = null;
+    $('#home-preview').on('mouseenter', function () {
+        const baseSrc = $('#goat').attr('src');
+        const hoverSrc = PREVIEW_GOAT_HOVER_MAP[baseSrc];
+        if (!hoverSrc) return;
+
+        $('#goat').data('previewBaseSrc', baseSrc);
+        let showingHover = true;
+        $('#goat').attr('src', hoverSrc);
+        clearInterval(previewGoatTimer);
+        previewGoatTimer = setInterval(function () {
+            showingHover = !showingHover;
+            $('#goat').attr('src', showingHover ? hoverSrc : baseSrc);
+        }, 260);
+    }).on('mouseleave', function () {
+        clearInterval(previewGoatTimer);
+        previewGoatTimer = null;
+        const baseSrc = $('#goat').data('previewBaseSrc');
+        if (baseSrc) {
+            $('#goat').attr('src', baseSrc);
+        }
+    });
 
 
     $('#emotion-options button').mouseenter(function () {
@@ -73,11 +110,11 @@ $(document).ready(function () {
 
         if (id == 'joy') {
             color = '#e6a23c';
-            image = 'images/happy.jpg';
+            image = 'images/joy.png';
         }
         else if (id == 'fun') {
             color = '#65a765';
-            image = 'images/normal.png';
+            image = 'images/fun.png';
         }
         else if (id == 'sad') {
             color = '#7772c9';
@@ -123,11 +160,11 @@ $(document).ready(function () {
 
         if (id == 'joy') {
             selectedColor = '#e6a23c';
-            selectedImage = 'images/happy.jpg';
+            selectedImage = 'images/joy.png';
         }
         else if (id == 'fun') {
             selectedColor = '#65a765';
-            selectedImage = 'images/normal.png';
+            selectedImage = 'images/fun.png';
         }
         else if (id == 'sad') {
             selectedColor = '#7772c9';

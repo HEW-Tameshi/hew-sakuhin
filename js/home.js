@@ -57,6 +57,73 @@ $(document).ready(function () {
         $('#newtab').removeClass('active');
     });
 
+    // 出品カード右下のヤギ：ホバー時に耳や感情エフェクトをコマ送りアニメーション
+    const CARD_GOAT_HOVER_MAP = {
+        'images/joy.png': { hoverSrc: 'images/joy_hover.png', intervalMs: 240 },
+        'images/happy.jpg': { hoverSrc: 'images/joy_hover.png', intervalMs: 240 },
+        'images/fun.png': { hoverSrc: 'images/fun_hover.png', intervalMs: 260 },
+        'images/normal.png': { hoverSrc: 'images/normal_hover.png', intervalMs: 280 },
+        'images/sad.png': { hoverSrc: 'images/sad_hover.png', intervalMs: 360 },
+        'images/angry.jpg': { hoverSrc: 'images/angry_hover.png', intervalMs: 300 },
+    };
+
+    const cardGoatLoaded = {};
+    Object.keys(CARD_GOAT_HOVER_MAP).forEach(function (baseSrc) {
+        const hoverSrc = CARD_GOAT_HOVER_MAP[baseSrc].hoverSrc;
+        const preImg = new Image();
+        preImg.onload = function () {
+            cardGoatLoaded[hoverSrc] = true;
+        };
+        preImg.src = hoverSrc;
+    });
+
+    $(document).on('mouseenter', '.letter', function () {
+        const $card = $(this);
+        const $goat = $card.find('.goat');
+        if ($goat.length === 0) return;
+
+        const baseSrc = $goat.data('baseSrc') || $goat.attr('src');
+        const config = CARD_GOAT_HOVER_MAP[baseSrc];
+        if (!config) return;
+
+        $goat.data('baseSrc', baseSrc);
+
+        const prevTimer = $card.data('goatHoverTimer');
+        if (prevTimer) {
+            clearInterval(prevTimer);
+        }
+
+        let showingHover = true;
+        if (cardGoatLoaded[config.hoverSrc]) {
+            $goat.attr('src', config.hoverSrc);
+        }
+
+        const timerId = setInterval(function () {
+            showingHover = !showingHover;
+            if (showingHover && cardGoatLoaded[config.hoverSrc]) {
+                $goat.attr('src', config.hoverSrc);
+            } else {
+                $goat.attr('src', baseSrc);
+            }
+        }, config.intervalMs);
+
+        $card.data('goatHoverTimer', timerId);
+    });
+
+    $(document).on('mouseleave', '.letter', function () {
+        const $card = $(this);
+        const timerId = $card.data('goatHoverTimer');
+        if (timerId) {
+            clearInterval(timerId);
+            $card.removeData('goatHoverTimer');
+        }
+        const $goat = $card.find('.goat');
+        const baseSrc = $goat.data('baseSrc');
+        if (baseSrc) {
+            $goat.attr('src', baseSrc);
+        }
+    });
+
     // 購入ステップを切り替える
     function showPurchaseStep(step) {
         $('.purchase-step').removeClass('is-active');
