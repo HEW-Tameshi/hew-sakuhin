@@ -1,0 +1,49 @@
+.cursor-heart {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    line-height: 1;
+    animation: login-heart-float 700ms ease-out forwards;
+}
+
+@keyframes login-heart-float {
+    from {
+        opacity: 0.95;
+        transform: translate(-50%, -50%) scale(0.7);
+    }
+
+    to {
+        opacity: 0;
+        transform: translate(-50%, -50%)
+                   translate(var(--heart-x), var(--heart-y))
+                   rotate(var(--heart-angle))
+                   scale(1.1);
+    }
+}
+
+.cursor-sparkle {
+    display: block;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    -webkit-text-stroke: 0.8px #de3686;
+    text-shadow:
+        0 0 3px #f53796,
+        0 0 7px #ff65b1,
+        0 0 14px #ff93ca;
+    animation: cursor-sparkle-flash 420ms ease-out both;
+}
+
+.cursor-sparkle {
+    display: block;
+    font-size: 18px;
+    line-height: 1;
+    color: #fff;
+    -webkit-text-stroke: 0.6px rgba(129, 111, 160, 0.45);
+    text-shadow:
+        0 0 3px #fff,
+        0 0 6px rgba(182, 166, 220, 0.35);
+    animation: cursor-sparkle-flash 420ms ease-out both;
+}
+
