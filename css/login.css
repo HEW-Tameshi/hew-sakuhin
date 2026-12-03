@@ -62,13 +62,17 @@ body {
     pointer-events: none;
 }
 
-.auth-brand h1 {
+.auth-title-heading {
     margin: -21px 0 0;
-    color: var(--text-main);
-    font-size: 28px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    line-height: 1.4;
+    line-height: 0;
+}
+
+.auth-title-logo {
+    display: block;
+    width: min(280px, 78vw);
+    height: 112px;
+    margin: 0 auto;
+    object-fit: contain;
 }
 
 .auth-brand .sub-title {
@@ -343,8 +347,8 @@ body {
         width: 140px;
     }
 
-    .auth-brand h1 {
-        font-size: 25px;
+    .auth-title-logo {
+        height: 96px;
     }
 
     .bottom-nav {
@@ -372,8 +376,9 @@ body {
         width: 145px;
     }
 
-    .auth-brand h1 {
-        font-size: 25px;
+    .auth-title-logo {
+        width: min(260px, 82vw);
+        height: 88px;
     }
 
     .bottom-nav {

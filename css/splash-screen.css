@@ -1,0 +1,48 @@
+.splash-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: grid;
+    overflow: hidden;
+    place-items: center;
+    background: #fff0f4;
+}
+
+.splash-overlay img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    opacity: 0;
+}
+
+.splash-overlay.is-animating {
+    animation: splash-fade-out 700ms ease 1.5s forwards;
+}
+
+.splash-overlay.is-animating img {
+    animation:
+        splash-fade-in 500ms ease forwards,
+        splash-fade-out 700ms ease 1.5s forwards;
+}
+
+@keyframes splash-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes splash-fade-out {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}

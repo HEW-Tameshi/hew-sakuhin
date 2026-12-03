@@ -5,13 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ログイン - こころのめぇ～る便</title>
     <link rel="stylesheet" href="css/login.css">
+    <link rel="stylesheet" href="css/site-header.css">
+    <link rel="stylesheet" href="css/splash-screen.css">
+    <link rel="preload" as="image" href="images/FirstImage.png">
+    <script src="js/splash-screen.js" defer></script>
 </head>
 <body>
     <main class="auth-page">
         <!-- タイトル -->
         <div class="auth-brand">
             <img class="title-goat" src="images/titleyagi.png" alt="ヤギ">
-            <h1 id="mainTitle">こころのめぇ～る便</h1>
+            <h1 id="mainTitle" class="auth-title-heading">
+                <img class="auth-title-logo" src="images/TitleLogo.png" alt="こころのめぇ～る便">
+            </h1>
             <p class="sub-title">
                 あなたの気持ちを、手紙にのせて。
             </p>
@@ -90,6 +96,10 @@
             <button type="button" class="toggle-link" id="toggleModeBtn">新規登録</button>
         </div>
     </main>
+
+    <div class="splash-overlay is-loading" id="splashOverlay" aria-hidden="true">
+        <img src="images/FirstImage.png" alt="">
+    </div>
 
     <script src="js/login.js"></script>
 </body>

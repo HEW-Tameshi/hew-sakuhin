@@ -24,6 +24,15 @@ body {
   text-decoration: none;
 }
 
+.service-logo {
+  display: block;
+  width: min(160px, calc(100vw - 64px));
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+  object-position: center;
+}
+
 .site-header--with-back {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
@@ -49,6 +58,10 @@ body {
 
   .site-logo {
     font-size: 19px;
+  }
+
+  .service-logo {
+    width: min(145px, calc(100vw - 56px));
   }
 
   .site-header--with-back {
