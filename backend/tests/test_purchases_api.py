@@ -12,11 +12,9 @@
 
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from app.post.models import EmotionCategory, EmotionLetter
-from app.purchases.models import LetterPurchase, Matching
-from app.users.models import Profile, User
 
 
 def test_purchase_and_matching_lifecycle(client, test_session_factory):
@@ -31,12 +29,6 @@ def test_purchase_and_matching_lifecycle(client, test_session_factory):
 
     seller_code = None
     buyer_code = None
-    third_code = None
-    created_letter_code = None
-    created_purchase_code = None
-    created_matching_code = None
-    created_category_id = None
-
     try:
         # 1. 出品者・購入者・第三者の3名を登録＆ログイン
         reg_seller = client.post(
@@ -61,11 +53,10 @@ def test_purchase_and_matching_lifecycle(client, test_session_factory):
         ).json()["access_token"]
         buyer_headers = {"Authorization": f"Bearer {buyer_token}"}
 
-        reg_third = client.post(
+        client.post(
             "/api/users/register",
             json={"email": third_email, "password": password, "nickname": "第三者ユーザー"},
         )
-        third_code = reg_third.json()["user_code"]
         third_token = client.post(
             "/api/users/login",
             json={"email": third_email, "password": password},
@@ -81,7 +72,6 @@ def test_purchase_and_matching_lifecycle(client, test_session_factory):
                 cat = EmotionCategory(category_code="E01", category_name="喜")
                 db.add(cat)
                 db.commit()
-                created_category_id = cat.category_id
 
         # 3. 出品者がレターを出品登録
         post_res = client.post(
