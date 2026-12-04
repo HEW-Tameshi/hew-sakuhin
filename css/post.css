@@ -168,6 +168,21 @@ header {
     width:190px;
     height:150px;
     object-fit:contain;
+    transform-origin:center bottom;
+    transition:transform 0.2s ease;
+}
+
+#home-preview:hover #goat {
+    animation: previewGoatBounce 0.56s ease-in-out infinite;
+}
+
+@keyframes previewGoatBounce {
+    0%, 100% {
+        transform: translateY(0) rotate(0deg);
+    }
+    50% {
+        transform: translateY(-4px) rotate(-2.5deg) scale(1.03);
+    }
 }
 
 /* 商品詳細ページ */

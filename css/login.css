@@ -82,7 +82,8 @@ body {
 .login-container {
     width: 100%;
     max-width: 420px;
-    height: 440px;
+    min-height: 440px;
+    height: auto;
     padding: 24px 30px;
     background-color: rgba(255, 255, 255, 0.82);
     border: 1px solid rgba(219, 174, 185, 0.35);
@@ -263,6 +264,19 @@ body {
     text-decoration: underline;
 }
 
+/* エラーメッセージ */
+.auth-error {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    background-color: #fff0f2;
+    border: 1px solid #f3c2cb;
+    border-radius: 8px;
+    color: #b4233c;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: left;
+}
+
 /* メールボタン */
 .btn-email {
     min-height: 44px;
@@ -278,6 +292,11 @@ body {
 
 .btn-email:hover {
     background-color: var(--primary-hover);
+}
+
+.auth-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
 }
 
 .back-step {

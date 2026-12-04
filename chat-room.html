@@ -52,10 +52,6 @@
             </div>
           </article>
         </div>
-        <div class="goat-notice" aria-hidden="true">
-        <img src="./images/chat2.png" alt="">
-        <p>あと<span>5</span>分です</p>
-        </div>
         <footer class="composer">
           <div class="moderation-status" role="status">
             <span class="status-dot" aria-hidden="true"></span>
@@ -69,6 +65,11 @@
           <p class="input-hint">Enterで送信・Shift + Enterで改行</p>
         </footer>
       </section>
+
+      <div class="goat-notice" id="chatGoatNotice" data-minutes="5" role="status" aria-live="polite">
+        <img id="chatGoatImg" src="./images/chat-goat.png" alt="残り時間を知らせるヤギ">
+        <p id="chatGoatMessage">あと<span id="remainingMinutes">5</span>分です</p>
+      </div>
     </main>
 
     <dialog class="call-dialog" id="callDialog">

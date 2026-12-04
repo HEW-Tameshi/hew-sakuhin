@@ -17,6 +17,7 @@ const togglePassword = document.getElementById('togglePassword');
 const eyeClosed = togglePassword.querySelector('.eye-closed');
 const eyeOpen = togglePassword.querySelector('.eye-open');
 
+const authError = document.getElementById('authError');
 const submitBtn = document.getElementById('submitBtn');
 const forgotArea = document.getElementById('forgotArea');
 const forgotPwd = document.getElementById('forgotPwd');
@@ -26,7 +27,120 @@ const navText = document.getElementById('navText');
 const toggleModeBtn = document.getElementById('toggleModeBtn');
 const googleBtnText = document.getElementById('googleBtnText');
 
+// バックエンドAPIのベースURL（既定はFastAPIのローカル開発ポート8000）
+const API_BASE_URL = (
+    window.API_BASE_URL ||
+    localStorage.getItem('api_base_url') ||
+    (window.location.hostname === 'localhost' ? 'http://localhost:8000' : 'http://127.0.0.1:8000')
+).replace(/\/+$/, '');
+
 let authMode = 'login';
+let isSubmitting = false;
+
+// エラーメッセージの表示・クリア
+function showError(message) {
+    if (!authError) return;
+    authError.textContent = message;
+    authError.classList.remove('hidden');
+}
+
+function clearError() {
+    if (!authError) return;
+    authError.textContent = '';
+    authError.classList.add('hidden');
+}
+
+// 通信中のボタン制御
+function setSubmitting(submitting) {
+    isSubmitting = submitting;
+    submitBtn.disabled = submitting;
+    toggleModeBtn.disabled = submitting;
+    backStepBtn.disabled = submitting;
+    googleAuthBtn.disabled = submitting;
+
+    if (submitting) {
+        submitBtn.textContent = authMode === 'login' ? 'ログイン中...' : '登録中...';
+    } else {
+        submitBtn.textContent = authMode === 'login'
+            ? 'ログイン'
+            : authMode === 'register-step1'
+                ? '次へ'
+                : 'アカウントを作成';
+    }
+}
+
+// FastAPI のエラーレスポンスから日本語メッセージを抽出
+function extractErrorMessage(data, fallbackMessage) {
+    if (!data) return fallbackMessage;
+
+    if (typeof data.detail === 'string' && data.detail.trim() !== '') {
+        return data.detail;
+    }
+
+    if (Array.isArray(data.detail) && data.detail.length > 0) {
+        const first = data.detail[0];
+        if (first && typeof first.msg === 'string') {
+            return first.msg.replace(/^Value error,\s*/i, '');
+        }
+    }
+
+    return fallbackMessage;
+}
+
+// ログイン成功時にトークンとユーザー情報を保存
+function saveAuthSession(authData) {
+    localStorage.setItem('access_token', authData.access_token);
+    localStorage.setItem('token_type', authData.token_type || 'bearer');
+    localStorage.setItem(
+        'current_user',
+        JSON.stringify({
+            user_code: authData.user_code,
+            profile_id: authData.profile_id,
+            email: authData.email,
+            nickname: authData.nickname,
+            profile_image: authData.profile_image || null,
+            user_point: authData.user_point ?? 0,
+        })
+    );
+}
+
+// バックエンドAPIへJSONをPOST送信
+async function postJson(path, payload) {
+    let response;
+    try {
+        response = await fetch(`${API_BASE_URL}${path}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+        });
+    } catch (_networkError) {
+        throw new Error('サーバーに接続できませんでした。バックエンド（FastAPI）が起動しているか確認してください。');
+    }
+
+    let data = null;
+    try {
+        data = await response.json();
+    } catch (_parseError) {
+        data = null;
+    }
+
+    if (!response.ok) {
+        const fallback = response.status === 401
+            ? 'メールアドレスまたはパスワードが正しくありません。'
+            : response.status === 403
+                ? 'このアカウントは現在ご利用いただけません。'
+                : response.status === 409
+                    ? 'このメールアドレスはすでに登録されています。'
+                    : response.status === 429
+                        ? '短時間にアクセスが集中しています。しばらく待ってから再度お試しください。'
+                        : '処理に失敗しました。入力内容を確認してください。';
+        throw new Error(extractErrorMessage(data, fallback));
+    }
+
+    return data;
+}
 
 // 入力欄の表示・非表示
 function setField(group, input, visible) {
@@ -38,6 +152,7 @@ function setField(group, input, visible) {
 // ログイン・新規登録の状態を切り替える
 function setAuthMode(mode) {
     authMode = mode;
+    clearError();
 
     const isLogin = mode === 'login';
     const isStep1 = mode === 'register-step1';
@@ -71,6 +186,7 @@ function setAuthMode(mode) {
     toggleModeBtn.textContent = isLogin ? '新規登録' : 'ログイン';
     password.autocomplete = isLogin ? 'current-password' : 'new-password';
 
+    password.setCustomValidity('');
     passwordConfirm.setCustomValidity('');
     password.type = 'password';
     eyeClosed.classList.remove('hidden');
@@ -80,6 +196,7 @@ function setAuthMode(mode) {
 
 // 下部の切り替え
 toggleModeBtn.addEventListener('click', function () {
+    if (isSubmitting) return;
     password.value = '';
     passwordConfirm.value = '';
 
@@ -92,6 +209,7 @@ toggleModeBtn.addEventListener('click', function () {
 
 // 新規登録の入力画面に戻る
 backStepBtn.addEventListener('click', function () {
+    if (isSubmitting) return;
     setAuthMode('register-step1');
 });
 
@@ -112,19 +230,46 @@ togglePassword.addEventListener('click', function () {
 
 regUsername.addEventListener('input', function () {
     regUsername.setCustomValidity('');
+    clearError();
+});
+
+email.addEventListener('input', function () {
+    clearError();
 });
 
 password.addEventListener('input', function () {
+    password.setCustomValidity('');
     passwordConfirm.setCustomValidity('');
+    clearError();
 });
 
 passwordConfirm.addEventListener('input', function () {
     passwordConfirm.setCustomValidity('');
+    clearError();
 });
 
-// フォーム送信（プロトタイプ用）
-emailForm.addEventListener('submit', function (e) {
+// パスワード強度チェック（バックエンド規約：8〜128文字・半角英字と数字を各1文字以上）
+function validateRegistrationPassword(value) {
+    if (value.length < 8 || value.length > 128) {
+        return 'パスワードは8文字以上128文字以内で入力してください。';
+    }
+    if (!/^[\x20-\x7E]+$/.test(value)) {
+        return 'パスワードは半角英数字・記号で入力してください。';
+    }
+    if (!/[A-Za-z]/.test(value)) {
+        return 'パスワードには半角英字を含めてください。';
+    }
+    if (!/\d/.test(value)) {
+        return 'パスワードには半角数字を含めてください。';
+    }
+    return '';
+}
+
+// フォーム送信（ログイン / 新規登録 API連携）
+emailForm.addEventListener('submit', async function (e) {
     e.preventDefault();
+    if (isSubmitting) return;
+    clearError();
 
     if (authMode === 'register-step1') {
         if (regUsername.value.trim() === '') {
@@ -150,6 +295,13 @@ emailForm.addEventListener('submit', function (e) {
             return;
         }
 
+        const pwdError = validateRegistrationPassword(password.value);
+        if (pwdError) {
+            password.setCustomValidity(pwdError);
+            password.reportValidity();
+            return;
+        }
+
         if (!passwordConfirm.checkValidity()) {
             passwordConfirm.reportValidity();
             return;
@@ -160,25 +312,68 @@ emailForm.addEventListener('submit', function (e) {
             passwordConfirm.reportValidity();
             return;
         }
-    } else {
-        if (!email.checkValidity()) {
-            email.reportValidity();
-            return;
-        }
 
-        if (!password.checkValidity()) {
-            password.reportValidity();
-            return;
+        setSubmitting(true);
+        try {
+            const trimmedEmail = email.value.trim();
+            const trimmedNickname = regUsername.value.trim();
+
+            await postJson('/api/users/register', {
+                email: trimmedEmail,
+                password: password.value,
+                nickname: trimmedNickname,
+            });
+
+            const loginData = await postJson('/api/users/login', {
+                email: trimmedEmail,
+                password: password.value,
+            });
+
+            saveAuthSession(loginData);
+            window.location.href = './index.html';
+        } catch (err) {
+            showError(err instanceof Error ? err.message : '新規登録に失敗しました。');
+            setSubmitting(false);
         }
+        return;
     }
 
-    // プロトタイプ用
-    window.location.href = './index.html';
+    // ログインモード
+    if (!email.checkValidity()) {
+        email.reportValidity();
+        return;
+    }
+
+    if (!password.checkValidity()) {
+        password.reportValidity();
+        return;
+    }
+
+    setSubmitting(true);
+    try {
+        const loginData = await postJson('/api/users/login', {
+            email: email.value.trim(),
+            password: password.value,
+        });
+
+        saveAuthSession(loginData);
+        window.location.href = './index.html';
+    } catch (err) {
+        showError(err instanceof Error ? err.message : 'ログインに失敗しました。');
+        setSubmitting(false);
+    }
+});
+
+// Googleボタン（フロント側Google Identity Services未設定時の案内）
+googleAuthBtn.addEventListener('click', function () {
+    if (isSubmitting) return;
+    showError('GoogleログインはクライアントID設定後に利用できます。メールアドレスとパスワードをご利用ください。');
 });
 
 // パスワード再設定（未実装）
 forgotPwd.addEventListener('click', function (e) {
     e.preventDefault();
+    showError('パスワード再設定機能は現在準備中です。');
 });
 
 // 初期表示

@@ -489,6 +489,78 @@ header {
     height:115px;
     object-fit:contain;
     pointer-events:none;
+    transform-origin:center bottom;
+    transition:transform 0.2s ease;
+}
+
+.letter:hover .goat {
+    animation: goatCardFun 0.56s ease-in-out infinite;
+}
+
+.letter.joy:hover .goat {
+    animation: goatCardJoy 0.48s ease-in-out infinite;
+}
+
+.letter.sad:hover .goat {
+    animation: goatCardSad 0.72s ease-in-out infinite;
+}
+
+.letter.angry:hover .goat {
+    animation: goatCardAngry 0.58s ease-in-out infinite;
+}
+
+@keyframes goatCardFun {
+    0%, 100% {
+        transform: translateY(0) rotate(0deg);
+    }
+    50% {
+        transform: translateY(-4px) rotate(-3deg) scale(1.03);
+    }
+}
+
+@keyframes goatCardJoy {
+    0%, 100% {
+        transform: translateY(0) scale(1, 1);
+    }
+    45% {
+        transform: translateY(-7px) scale(1.04, 1.04);
+    }
+    75% {
+        transform: translateY(1px) scale(1.02, 0.97);
+    }
+}
+
+@keyframes goatCardSad {
+    0%, 100% {
+        transform: translateY(0) rotate(0deg);
+    }
+    35% {
+        transform: translateY(1px) rotate(-2.2deg);
+    }
+    70% {
+        transform: translateY(1px) rotate(2.2deg);
+    }
+}
+
+@keyframes goatCardAngry {
+    0%, 100% {
+        transform: translate(0, 0) scale(1.01);
+    }
+    30% {
+        transform: translate(-0.8px, -1px) rotate(-0.8deg) scale(1.03);
+    }
+    65% {
+        transform: translate(0.8px, -1px) rotate(0.8deg) scale(1.025);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .letter:hover .goat,
+    .letter.joy:hover .goat,
+    .letter.sad:hover .goat,
+    .letter.angry:hover .goat {
+        animation: none;
+    }
 }
 
 /* ポイントやぎ */
