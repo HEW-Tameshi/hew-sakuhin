@@ -378,3 +378,42 @@ forgotPwd.addEventListener('click', function (e) {
 
 // 初期表示
 setAuthMode('login');
+
+
+// 背景のお手紙を生成するエリア
+const effectsArea = document.querySelector('.ambient-effects');
+
+// お手紙を生成する関数
+function createFallingLetter() {
+
+    if (!effectsArea) return;
+
+    // お手紙の要素を作成
+    const letter = document.createElement('span');
+
+    letter.className = 'falling-letter';
+    letter.textContent = '💌';
+
+    // 画面の横幅からランダムな位置を決める
+    const x = Math.random() * Math.max(0, window.innerWidth - 40);
+    letter.style.left = x + 'px';
+
+    // 大きさをランダムにする
+    const size = 18 + Math.random() * 15;
+    letter.style.fontSize = size + 'px';
+
+    // 落ちる時間をランダムにする
+    const duration = 6 + Math.random() * 5;
+    letter.style.animationDuration = duration + 's';
+
+    // 背景にお手紙を追加
+    effectsArea.appendChild(letter);
+
+    // アニメーション終了後に削除
+    setTimeout(function() {
+        letter.remove();
+    }, duration * 1000);
+}
+
+// 1.5秒ごとにお手紙を生成
+setInterval(createFallingLetter, 1500);
