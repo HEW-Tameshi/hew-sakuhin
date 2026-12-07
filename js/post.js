@@ -1,19 +1,18 @@
+
+// 出品機能（作成途中）
+// 入力内容のプレビュー、入力チェック、Flaskへの送信処理を作成
+// DB登録後の画面移動はまだ
+// ※動作確認はまだしていません
+
+
 $(document).ready(function () {
 
     // 見出し
-    // inputされた時に実行
     $('#post-title').on('input', function () {
-
-        // this = 今入力しているpost-title
-        // val() = 入力された値を取得
         let title = $(this).val();
-
-        // 入力がない場合
         if (title === '') {
             title = '見出し';
         }
-
-        // text() = 表示する文字を変更
         $('#home-title').text(title);
         $('#detail-title').text(title);
     });
@@ -22,30 +21,22 @@ $(document).ready(function () {
     // 内容
     $('#post-description').on('input', function () {
 
-        // 入力された内容を取得
         let text = $(this).val();
 
-        // 入力がない場合
         if (text === '') {
             text = '内容がここに表示されます。';
         }
-
-        // 商品詳細の内容を変更
         $('#detail-text').text(text);
     });
-
 
     // 希望時間
     $('#post-time').on('input', function () {
 
-        // 入力された数字を取得
         let time = $(this).val();
 
-        // 入力がない場合
         if (time === '') {
             $('#home-time').text('--分');
             $('#detail-time').text('--分');
-        // 入力がある場合
         } else {
             $('#home-time').text(time + '分');
             $('#detail-time').text(time + '分');
@@ -56,148 +47,181 @@ $(document).ready(function () {
     // POINT
     $('#post-point').on('input', function () {
 
-        // 入力されたポイントを取得
         let point = $(this).val();
 
-        // 入力がない場合
         if (point === '') {
             $('#home-point').text('---pt');
             $('#detail-point').text('---pt');
-        // 入力がある場合
         } else {
             $('#home-point').text(point + 'pt');
             $('#detail-point').text(point + 'pt');
         }
     });
 
+
     // 感情
-    let selectedColor =  '#b9b5ee';
-    let selectedImage =  'images/happy.jpg';
+    let selectedColor = '#b9b5ee';
+    let selectedImage = 'images/joy.png';
     let selectedEmotion = '';
-    
 
-    $('#emotion-options button').mouseenter(function(){
+    // プレビューカードのヤギもホバー時に耳がピクピク動くように設定
+    const PREVIEW_GOAT_HOVER_MAP = {
+        'images/joy.png': 'images/joy_hover.png',
+        'images/happy.jpg': 'images/joy_hover.png',
+        'images/fun.png': 'images/fun_hover.png',
+        'images/normal.png': 'images/normal_hover.png',
+        'images/sad.png': 'images/sad_hover.png',
+        'images/angry.jpg': 'images/angry_hover.png',
+    };
+    Object.values(PREVIEW_GOAT_HOVER_MAP).forEach(function (src) {
+        const preImg = new Image();
+        preImg.src = src;
+    });
 
-            let id = $(this).attr('id');
-            let color = '';
-            let image = '';
+    let previewGoatTimer = null;
+    $('#home-preview').on('mouseenter', function () {
+        const baseSrc = $('#goat').attr('src');
+        const hoverSrc = PREVIEW_GOAT_HOVER_MAP[baseSrc];
+        if (!hoverSrc) return;
 
-            // 喜
-            if(id == 'joy'){
-                color = '#e6a23c';
-                image = 'images/happy.jpg';
-            }
-            else if(id == 'fun'){
-                color = '#65a765';
-                image = 'images/normal.png';
+        $('#goat').data('previewBaseSrc', baseSrc);
+        let showingHover = true;
+        $('#goat').attr('src', hoverSrc);
+        clearInterval(previewGoatTimer);
+        previewGoatTimer = setInterval(function () {
+            showingHover = !showingHover;
+            $('#goat').attr('src', showingHover ? hoverSrc : baseSrc);
+        }, 260);
+    }).on('mouseleave', function () {
+        clearInterval(previewGoatTimer);
+        previewGoatTimer = null;
+        const baseSrc = $('#goat').data('previewBaseSrc');
+        if (baseSrc) {
+            $('#goat').attr('src', baseSrc);
+        }
+    });
 
-            }
-            else if(id == 'sad'){
-                color = '#7772c9';
-                image = 'images/sad.png';
 
-            }
-            else if(id == 'angry'){
-                color = '#d85c5c';
-                image = 'images/angry.jpg';
+    $('#emotion-options button').mouseenter(function () {
 
-            }
+        let id = $(this).attr('id');
+        let color = '';
+        let image = '';
 
-            $(this).css('color', color);
-            $('#emotion-color').css('background-color', color);
-            $('#home-preview').css('box-shadow', '0 5px 15px ' + color);
-            $('#goat').attr('src', image);
-        });
-        $('#emotion-options button').mouseleave(function(){
-            // 選択されていない文字を元の色に戻す
-            if(!$(this).hasClass('selected')){
-                $(this).css('color', '#333'); 
-            }
-            // 選択した感情の色に戻す
-            $('#emotion-color').css('background-color', selectedColor);
-            $('#home-preview').css('box-shadow', '0 5px 15px ' + selectedColor);
-            $('#goat').attr('src', selectedImage); 
-        });   
+        if (id == 'joy') {
+            color = '#e6a23c';
+            image = 'images/joy.png';
+        }
+        else if (id == 'fun') {
+            color = '#65a765';
+            image = 'images/fun.png';
+        }
+        else if (id == 'sad') {
+            color = '#7772c9';
+            image = 'images/sad.png';
+        }
+        else if (id == 'angry') {
+            color = '#d85c5c';
+            image = 'images/angry.jpg';
+        }
+
+        $(this).css('color', color);
+        $('#emotion-color').css('background-color', color);
+        $('#detail-emotion-color').css('background-color', color);
+        $('#home-preview').css('box-shadow', '0 5px 15px ' + color);
+        $('#detail-preview').css('box-shadow', '0 5px 15px ' + color);
+        $('#goat').attr('src', image);
+    });
+
+
+    $('#emotion-options button').mouseleave(function () {
+
+        if (!$(this).hasClass('selected')) {
+            $(this).css('color', '#333');
+        }
+
+        $('#emotion-color').css('background-color', selectedColor);
+        $('#detail-emotion-color').css('background-color', selectedColor);
+        $('#home-preview').css('box-shadow', '0 5px 15px ' + selectedColor);
+        $('#detail-preview').css('box-shadow', '0 5px 15px ' + selectedColor);
+        $('#goat').attr('src', selectedImage);
+    });
 
 
     $('#emotion-options button').on('click', function () {
 
-        // すべてのselectedを消す
         $('#emotion-options button').removeClass('selected');
-
-        // すべての文字を元の色に戻す
         $('#emotion-options button').css('color', '#333');
 
-        // 今クリックしたボタンにselectedを付ける
         $(this).addClass('selected');
 
-        // クリックした文字の色を取得
         let id = $(this).attr('id');
-
-        // 選択された感情を保存
         selectedEmotion = id;
 
-
-        if(id =='joy'){
+        if (id == 'joy') {
             selectedColor = '#e6a23c';
-            selectedImage = 'images/happy.jpg';
+            selectedImage = 'images/joy.png';
         }
-        else if(id =='fun'){
+        else if (id == 'fun') {
             selectedColor = '#65a765';
-            selectedImage = 'images/normal.png';
+            selectedImage = 'images/fun.png';
         }
-        else if(id =='sad'){
+        else if (id == 'sad') {
             selectedColor = '#7772c9';
             selectedImage = 'images/sad.png';
         }
-        else if(id =='angry'){
+        else if (id == 'angry') {
             selectedColor = '#d85c5c';
             selectedImage = 'images/angry.jpg';
         }
 
-        // 選択した文字の色を変更
         $(this).css('color', selectedColor);
-        // 感情ラインの色を変更
         $('#emotion-color').css('background-color', selectedColor);
-        // カードの影を変更
+        $('#detail-emotion-color').css('background-color', selectedColor);
         $('#home-preview').css('box-shadow', '0 5px 15px ' + selectedColor);
-        // 八木の画像を変更
+        $('#detail-preview').css('box-shadow', '0 5px 15px ' + selectedColor);
         $('#goat').attr('src', selectedImage);
     });
 
+
     // 通話
-    // 有・無を変更した時
     $('input[name="call"]').on('change', function () {
-        // 有の場合
+
+        $('input[name="call"]').parent().removeClass('selected');
+        $(this).parent().addClass('selected');
+
         if ($(this).val() === 'yes') {
-            // 電話アイコンを表示
-            $('#call-icon').show();
-        // 無の場合
+            $('#phone-option').addClass('selected');
+            $('#detail-phone-option').addClass('selected');
+            $('#call-icon').attr('src', 'images/telefone.png');
+            $('#call-bubble').show();
         } else {
-            // 電話アイコンを非表示
-            $('#call-icon').hide();
+            $('#phone-option').removeClass('selected');
+            $('#detail-phone-option').removeClass('selected');
+            $('#call-icon').attr('src', 'images/chat.png');
+            $('#call-bubble').show();
         }
     });
 
 
     // 速達
-    // 有・無を変更した時
     $('input[name="express"]').on('change', function () {
-        // 有の場合
+
+        $('input[name="express"]').parent().removeClass('selected');
+        $(this).parent().addClass('selected');
+
         if ($(this).val() === 'yes') {
-            // expressというclassを追加
-            // CSSの #home-preview.express が使われる
             $('#home-preview').addClass('express');
-        // 無の場合
         } else {
-            // expressを消して元に戻す
             $('#home-preview').removeClass('express');
         }
     });
 
 
+    // 出品ボタン
+    $('#post-button').on('click', function (event) {
 
-    $('#post-button').on('click', function () {
+        event.preventDefault();
 
         let title = $('#post-title').val();
         let text = $('#post-description').val();
@@ -208,18 +232,16 @@ $(document).ready(function () {
         let express = $('input[name="express"]:checked').val();
         let agreement = $('#agreement').is(':checked');
 
-        if (title === '') {
+        // 入力チェック
+        if (title.trim() === '') {
             alert('見出しを入力してください。');
         }
-        // 内容が入力されてない
-        else if (text === '') {
+        else if (text.trim() === '') {
             alert('内容を入力してください。');
         }
-        // 希望時間が入力されていない場合
         else if (time === '') {
             alert('希望時間を入力してください。');
         }
-        // ポイントが入力されていない場合
         else if (point === '') {
             alert('ポイントを入力してください。');
         }
@@ -237,56 +259,39 @@ $(document).ready(function () {
         }
         else if (agreement === false) {
             alert('注意事項に同意してください。');
-        } 
-        // すべて入力されている場合
-        else{
-            let post = {
-                title: title,
-                description: text,
-                time: time,
-                point: point,
-                call: call,
-                express: express,
-                emotion: selectedEmotion,
-                category: category 
-            };
-
-            console.log(post);
-            // 保存されている出品データを取得
-            let posts = localStorage.getItem('posts');
-            // まだ出品データがない場合
-            if(posts === null){
-                // 新しい空の配列を作る
-                posts = [];
-            }
-            // すでに出品データがある場合
-            else{
-                // localStorageの文字列を配列に戻す
-                posts = JSON.parse(posts);
-            }
-            //新しい出品データを配列に追加
-            posts.push(post);
-            // 配列を文字列にしてlocalstorageに保存
-            localStorage.setItem('posts', JSON.stringify(posts));
-
-            // '' nome pra guardar
-            localStorage.setItem('postTitle', title);
-            localStorage.setItem('postDescription', text);
-            localStorage.setItem('postTime', time);
-            localStorage.setItem('postPoint', point);
-            localStorage.setItem('postCall', call);
-            localStorage.setItem('postExpress', express);
-            localStorage.setItem('postEmotion', selectedEmotion);
-
-            alert('出品できます。');
-            // ホーム画面に移動(index.html)
-            window.location.href = 'index.html';
         }
-        
+
+        // 入力チェックが完了した場合
+        else {
+            $.ajax({
+                url: '/post',
+                type: 'POST',
+                data: {
+                    title: title,
+                    content: text,
+                    category: category,
+                    time: time,
+                    point: point,
+                    emotion: selectedEmotion,
+                    call: call,
+                    express: express
+                },
+
+                success: function (response) {
+                    alert(response);
+
+                    // TODO: 出品完了画面への移動は今後実装する
+                    // TODO: jsonifyについて調べた後、レスポンス処理を変更する
+                },
+
+                error: function () {
+                    alert('通信エラーが発生しました。');
+                }
+            });
+        }
     });
 
 });
-
 
 
 // memo
@@ -298,37 +303,3 @@ $(document).ready(function () {
 // addClass() = classを追加
 // removeClass() = classを削除
 // this = 今操作している要素
-// push() = 配列にデータを追加
-// JSON.parse() = 文字列を配列に戻す
-// JSON.stringify() = 配列を文字列にする
-
-
-// 複数の出品を保存する方法
-
-// post = 今入力した出品の情報
-
-// localStorageから今までのpostsを取得
-// まだ何もない場合は [] を作る
-
-// JSON.parse()
-// localStorageのデータは文字列なので配列に戻す
-
-// push()
-// 今のpostを配列に追加する
-// 例 [post1, post2] → [post1, post2, post3]
-
-// JSON.stringify()
-// 配列をlocalStorageに保存できる文字列にする
-
-// 最後にpostsをlocalStorageに保存
-
-// 流れ
-// 今までのpostsを取得
-// ↓
-// 配列に戻す
-// ↓
-// 新しいpostを追加
-// ↓
-// 文字列にする
-// ↓
-// localStorageに保存

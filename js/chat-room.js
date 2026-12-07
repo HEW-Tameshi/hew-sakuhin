@@ -78,3 +78,77 @@ document.querySelector('#startCall').addEventListener('click', () => {
 callDialog.addEventListener('click', (event) => {
   if (event.target === callDialog) callDialog.close();
 });
+
+// チャット画面のヤギ：残り時間のカウントダウン表示＆まばたきアニメ
+(function initChatGoatTimer() {
+  const notice = document.querySelector('#chatGoatNotice');
+  const goatImg = document.querySelector('#chatGoatImg');
+  const messageEl = document.querySelector('#chatGoatMessage');
+  const minutesEl = document.querySelector('#remainingMinutes');
+  if (!notice || !messageEl || !minutesEl) return;
+
+  // URLパラメータ ?minutes=15 があれば優先、無ければ data-minutes（既定5分）
+  const params = new URLSearchParams(window.location.search);
+  const queryMinutes = parseInt(params.get('minutes') || '', 10);
+  const attrMinutes = parseInt(notice.dataset.minutes || minutesEl.textContent || '5', 10);
+  const initialMinutes =
+    Number.isFinite(queryMinutes) && queryMinutes > 0
+      ? queryMinutes
+      : Number.isFinite(attrMinutes) && attrMinutes > 0
+        ? attrMinutes
+        : 5;
+
+  let remainingSeconds = initialMinutes * 60;
+
+  function renderRemaining() {
+    if (remainingSeconds <= 0) {
+      notice.classList.add('is-ending');
+      messageEl.textContent = '終了時間です';
+      return;
+    }
+
+    const minutesLeft = Math.ceil(remainingSeconds / 60);
+    minutesEl.textContent = String(minutesLeft);
+    notice.classList.toggle('is-ending', minutesLeft <= 1);
+  }
+
+  renderRemaining();
+
+  const countdownId = window.setInterval(() => {
+    remainingSeconds = Math.max(0, remainingSeconds - 1);
+    renderRemaining();
+    if (remainingSeconds === 0) {
+      window.clearInterval(countdownId);
+      showToast('お時間になりました。お疲れさまでした！');
+    }
+  }, 1000);
+
+  // たまにパチッとまばたきする演出
+  if (goatImg) {
+    const baseSrc = './images/chat-goat.png';
+    const blinkSrc = './images/pointsgoat_blink.png';
+    let blinkLoaded = false;
+    const preImg = new Image();
+    preImg.onload = () => {
+      blinkLoaded = true;
+    };
+    preImg.src = blinkSrc;
+
+    function scheduleBlink() {
+      const waitMs = 2800 + Math.random() * 2600;
+      window.setTimeout(() => {
+        if (blinkLoaded) {
+          goatImg.src = blinkSrc;
+          window.setTimeout(() => {
+            goatImg.src = baseSrc;
+            scheduleBlink();
+          }, 180);
+        } else {
+          scheduleBlink();
+        }
+      }, waitMs);
+    }
+
+    scheduleBlink();
+  }
+})();

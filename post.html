@@ -3,14 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>出品 - こころのメェ～る便</title>
+    <title>出品 - こころのめぇ～る便</title>
     <link rel="stylesheet" href="css/post.css">
     <link rel="stylesheet" href="css/site-header.css">
+    <link rel="stylesheet" href="css/pointgoat.css">
 </head>
+
 <body>
     <!-- ヘッダー -->
-    <header class="site-header">
-        <div class="site-logo">こころのメェ～る便</div>
+    <header>
+        <div id="logo">こころのめぇ～る便</div>
     </header>
 
     <!-- 出品画面 -->
@@ -22,13 +24,25 @@
                 <h2>✉ トップページ</h2>
                 <div id="home-preview">
                     <div id="emotion-color"></div>
-                    <h3 id="home-title">見出し</h3>
-                    <div id="home-info">
-                        <span id="home-point">---pt</span>
-                        <span>/</span>
-                        <span id="home-time">--分</span>
+                    <div id="home-header">
+                        <h3 id="home-title">見出し</h3>
+                        <div id="home-info">
+                            <span id="home-point">---pt</span>
+                            <span>/</span>
+                            <span id="home-time">--分</span>
+                        </div>
                     </div>
-                    <img id="call-icon" src="images/telefone.png" alt="通話">
+                    <!-- アイコンチャット・通話 -->
+                    <div id="talk-icons">
+                        <img id="chat-option" class="selected" src="images/chat.png" alt="チャット">
+                        <span>/</span>
+                        <img id="phone-option" src="images/telefone.png" alt="通話">
+                    </div>
+
+                    <div id="call-bubble">
+                        <img id="bubble-image" src="images/fukidashi.png" alt="吹き出し">
+                        <img id="call-icon" src="images/telefone.png" alt="通話">
+                    </div>
                     <img id="goat" src="images/goat.png" alt="感情">
                 </div>
             </div>
@@ -37,6 +51,7 @@
             <div class="preview-box">
                 <h2>✉ 商品詳細ページ</h2>
                 <div id="detail-preview">
+                    <div id="detail-emotion-color"></div>
                     <div id="detail-header">
                         <h3 id="detail-title">見出し</h3>
                         <div id="detail-info">
@@ -44,6 +59,12 @@
                             <span>/</span>
                             <span id="detail-time">--分</span>
                         </div>
+                    </div>
+                    <!-- アイコンチャット・通話 -->
+                    <div id="detail-talk-icons">
+                        <img id="detail-chat-option" class="selected" src="images/chat.png" alt="チャット">
+                        <span>/</span>
+                        <img id="detail-phone-option" src="images/telefone.png" alt="通話">
                     </div>
                     <div id="detail-text">内容がここに表示されます。</div>
                     <div id="detail-bottom">
@@ -60,78 +81,86 @@
         <!-- 出品フォーム -->
         <section id="form-area">
             <div id="post-form">
-                <!-- 見出し -->
-                <div class="form-group">
-                    <label for="post-title">見出し：</label>
-                    <input type="text" id="post-title" placeholder="見出しを入力">
-                </div>
+                <div class="form-card">
+                    <h3 class="form-section-title">基本情報</h3>
 
-                <!-- 内容 -->
-                <div class="form-group">
-                    <label for="post-description">内容：</label>
-                    <textarea id="post-description" placeholder="話したい内容を入力"></textarea>
-                </div>
+                    <!-- 見出し -->
+                    <div class="form-group">
+                        <label for="post-title">見出し：</label>
+                        <input type="text" id="post-title" maxlength="40" placeholder="見出しを入力（最大40文字）">
+                    </div>
 
-                <!-- 通話 -->
-                <div class="form-group option-group">
-                    <span>通話：</span>
-                    <label><input type="radio" name="call" value="yes"> 有</label>
-                    <label><input type="radio" name="call" value="no"> 無</label>
-                </div>
-
-                <!-- 速達 -->
-                <div class="form-group option-group">
-                    <span>速達：</span>
-                    <label><input type="radio" name="express" value="yes"> 有</label>
-                    <label><input type="radio" name="express" value="no"> 無</label>
-                </div>
-
-                <!-- 感情 -->
-                <div id="emotion-area">
-                    <label>感情：</label>
-                    <div id="emotion-options">
-                        <button type="button" id="joy">喜</button>
-                        <button type="button" id="fun">楽</button>
-                        <button type="button" id="sad">悲</button>
-                        <button type="button" id="angry">怒</button>
+                    <!-- 内容 -->
+                    <div class="form-group">
+                        <label for="post-description">内容：</label>
+                        <textarea id="post-description" maxlength="300" placeholder="話したい内容を入力（最大300文字）"></textarea>
                     </div>
                 </div>
 
-                <!-- カテゴリー -->
-                <div class="form-group">
-                    <label for="post-category">カテゴリー：</label>
-                    <select id="post-category">
-                        <option value="">選択してください</option>
-                        <option value="日常・雑談">日常・雑談</option>
-                        <option value="趣味">趣味</option>
-                        <option value="恋愛・悩み">恋愛・悩み</option>
-                        <option value="愚痴・ストレス">愚痴・ストレス</option>
-                    </select>
-                </div>
+                <div class="form-card">
+                    <h3 class="form-section-title">詳細設定</h3>
 
-                <!-- 希望時間 -->
-                <div class="form-group">
-                    <label for="post-time">希望時間：</label>
-                    <div class="input-unit">
-                        <input type="number" id="post-time" min="1">
-                        <span>分</span>
+                    <!-- 通話 -->
+                    <div class="form-group option-group">
+                        <span>通話：</span>
+                        <label><input type="radio" name="call" value="yes"> 有</label>
+                        <label><input type="radio" name="call" value="no"> 無</label>
                     </div>
-                </div>
 
-                <!-- POINT -->
-                <div class="form-group">
-                    <label for="post-point">ポイント：</label>
-                    <div class="input-unit">
-                        <input type="number" id="post-point" min="0">
-                        <span>pt</span>
+                    <!-- 速達 -->
+                    <div class="form-group option-group">
+                        <span>速達：</span>
+                        <label><input type="radio" name="express" value="yes"> 有</label>
+                        <label><input type="radio" name="express" value="no"> 無</label>
                     </div>
-                    <p id="point-note">ポイントの追加購入はこちら</p>
-                </div>
 
-                <!-- 注意事項 -->
-                <div id="agreement-area">
-                    <input type="checkbox" id="agreement">
-                    <label for="agreement">相手は医療専門家ではありません。</label>
+                    <!-- 感情 -->
+                    <div id="emotion-area">
+                        <label>感情：</label>
+                        <div id="emotion-options">
+                            <button type="button" id="joy">喜</button>
+                            <button type="button" id="fun">楽</button>
+                            <button type="button" id="sad">悲</button>
+                            <button type="button" id="angry">怒</button>
+                        </div>
+                    </div>
+
+                    <!-- カテゴリー -->
+                    <div class="form-group">
+                        <label for="post-category">カテゴリー：</label>
+                        <select id="post-category">
+                            <option value="">選択してください</option>
+                            <option value="日常・雑談">日常・雑談</option>
+                            <option value="趣味">趣味</option>
+                            <option value="恋愛・悩み">恋愛・悩み</option>
+                            <option value="愚痴・ストレス">愚痴・ストレス</option>
+                        </select>
+                    </div>
+                    <!-- 希望時間 -->
+                    <div class="form-group">
+                        <label for="post-time">希望時間：</label>
+                        <div class="input-unit">
+                            <input type="number" id="post-time" min="1" max="60">
+                            <span>分</span>
+                        </div>
+                    </div>
+
+                    <!-- POINT -->
+                    <div class="form-group">
+                        <label for="post-point">ポイント：</label>
+                        <div class="input-unit">
+                            <input type="number" id="post-point" min="0" max="9999">
+                            <span>pt</span>
+                        </div>
+                        <p id="point-note">ポイントの追加購入はこちら</p>
+                    </div>
+
+                    <!-- 注意事項 -->
+                    <div id="agreement-area">
+                        <input type="checkbox" id="agreement">
+                        <label for="agreement">相手は医療専門家ではありません。</label>
+                    </div>
+
                 </div>
 
                 <!-- 出品 -->
@@ -171,5 +200,6 @@
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="js/post.js"></script>
+    <script src="js/pointgoat.js"></script>
 </body>
 </html>

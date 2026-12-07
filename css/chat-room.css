@@ -48,7 +48,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 .chat-page {
   height: calc(100vh - 5px - 0px);
-  padding: 28px 40px;
+  padding: 28px 180px;
 }
 
 .chat-card {
@@ -411,7 +411,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 @media (max-height: 760px) {
   .site-header { height: 72px; }
-  .chat-page { padding: 70px 32px; }
+  .chat-page { padding: 20px 168px; }
   .bottom-nav { height: 68px; }
   .bottom-nav a::after { bottom: 7px; }
   .chat-header { min-height: 78px; padding-block: 12px; }
@@ -420,7 +420,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
 
 .chat-card {
@@ -428,13 +428,14 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 
 .goat-notice {
-  width: 340px;
-  position: absolute;
-  right: 0px;
-  top: 260px;
-  bottom: 0;
-  z-index: 1;
+  width: 158px;
+  position: fixed;
+  right: 12px;
+  bottom: 20px;
+  z-index: 5;
   pointer-events: none;
+  transform-origin: center bottom;
+  animation: chatGoatFloat 3.4s ease-in-out infinite;
 }
 
 .goat-notice img {
@@ -443,15 +444,52 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 
 .goat-notice p {
-  width: 180px;
+  width: 60%;
   margin: 0;
   position: absolute;
-  top: 45px;
-  left: 32px;
-  color: #6d4538;
-  font-size: 1rem;
+  top: 23%;
+  left: 10%;
+  color: #5a4035;
+  font-size: 0.76rem;
   font-weight: 800;
+  line-height: 1.25;
   text-align: center;
+  white-space: nowrap;
+  transform: rotate(-3deg);
+}
+
+.goat-notice p span {
+  display: inline-block;
+  margin: 0 1px;
+  color: var(--pink-600);
+  font-size: 0.92rem;
+}
+
+.goat-notice.is-ending p {
+  color: var(--pink-600);
+}
+
+@keyframes chatGoatFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(-1deg);
+  }
+}
+
+@media (max-height: 760px) {
+  .goat-notice {
+    width: 148px;
+    right: 10px;
+    bottom: 16px;
+  }
+  .goat-notice p {
+    font-size: 0.72rem;
+  }
+  .goat-notice p span {
+    font-size: 0.86rem;
+  }
 }
 
 .composer {

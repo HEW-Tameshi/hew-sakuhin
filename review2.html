@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>レビュー結果 - こころのメェ～る便</title>
+    <title>レビュー結果 - こころのめぇ～る便</title>
     <link rel="stylesheet" href="css/review2.css">
     <link rel="stylesheet" href="css/site-header.css">
+    <link rel="stylesheet" href="css/pointgoat.css">
 </head>
 <body>
-    <header class="site-header">
-        <div class="site-logo">こころのメェ～る便</div>
+    <header>
+        <div class="logo">こころのめぇ～る便</div>
     </header>
 
     <main id="resultpage">
@@ -23,6 +24,7 @@
 
             <div id="todayresult">
                 <p>今回の総合評価</p>
+                <div id="resulticon">♥ ♡ ♥</div>
                 <h2>とても良い</h2>
             </div>
             <section id="analysisarea">
@@ -103,7 +105,11 @@
             <section id="personalityarea">
                 <h2 class="sectiontitle">― 今日のあなたのタイプ ―</h2>
                 <div id="personalitybox">
-                    <h2 id="personalitytext"></h2>
+                    <div id="personality-icon">♡</div>
+                    <div>
+                        <h2 id="personalitytext"></h2>
+                        <p id="personality-description">相手の気持ちに寄り添い、安心感を与えることができるタイプです。</p>
+                    </div>
                 </div>
             </section>
 
@@ -111,6 +117,7 @@
                 <h2 class="sectiontitle">― 肩書き ―</h2>
                 <div id="titlebox">
                     <span>✦</span>
+                    <span id="title-crown">♛</span>
                     <h2 id="titlename"></h2>
                     <span>✦</span>
                 </div>
@@ -126,6 +133,7 @@
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="js/review2.js"></script>
+    <script src="js/pointgoat.js"></script>
 
 </body>
 </html>

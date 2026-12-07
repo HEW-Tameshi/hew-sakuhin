@@ -1,112 +1,143 @@
 $(document).ready(function () {
-    
-    // 保存された出品情報を取得
-    let posts = localStorage.getItem('posts');
-    // データがあるとき
-    if (posts !== null) {
-        // 文字列を配列に戻す
-        posts = JSON.parse(posts);
-        console.log(posts);
-        // 出品データを1つずつ取り出す
-        posts.forEach(function(post){
 
-            // 通話アイコン
-            let callIcon = '';
+    // 投稿日時の表示
+    function formatPostedTime(minutes) {
+        if (minutes < 1) {
+            return 'たった今';
+        }
+        else if (minutes < 60) {
+            return minutes + '分前';
+        }
+        else if (minutes < 1440) {
+            return Math.floor(minutes / 60) + '時間前';
+        }
+        else {
+            return Math.floor(minutes / 1440) + '日前';
+        }
+    }
 
-            if(post.call === 'yes'){
-                callIcon = '<img class="call-icon" src="images/telefone.png" alt="通話">';
-            }
+    $('.posted-time').each(function () {
+        let minutes = Number($(this).attr('data-minutes-ago'));
+        let postedAt = Date.now() - minutes * 60000;
+        $(this).attr('data-posted-at', postedAt);
+    });
 
-            // 速達
-            let expressClass = '';
-
-            if(post.express === 'yes'){
-                expressClass = ' express';
-            }
-
-            // 感情
-            let emotionColor = '';
-            let goatImage = '';
-
-            // 喜
-            if(post.emotion === 'joy'){
-                emotionColor = '#e6a23c';
-                goatImage = 'images/happy.jpg';
-            }
-            // 楽
-            else if(post.emotion === 'fun'){
-                emotionColor = '#65a765';
-                goatImage = 'images/normal.png';
-            }
-            // 悲
-            else if(post.emotion === 'sad'){
-                emotionColor = '#7772c9';
-                goatImage = 'images/sad.png';
-            }
-            // 怒
-            else if(post.emotion === 'angry'){
-                emotionColor = '#d85c5c';
-                goatImage = 'images/angry.jpg';
-            }
-
-            // 出品をホームに表示
-            $('#new-letter').prepend(
-                '<div class="letter ' + post.emotion + expressClass + '">' +
-                    '<div class="emotion-color" style="background-color:' + emotionColor + ';\"></div>' +
-                    '<p class="category">'+ post.category+'</p>' +
-                    '<div class="letter-title">' +
-                        '<h2>' + post.title + '</h2>' +
-                        callIcon +
-                    '</div>' +
-                    '<p class="description">' + post.description + '</p>' +
-                    '<div class="letter-info">' +
-                        '<span>' + post.point + 'pt</span>' +
-                        '<span>/</span>' +
-                        '<span>' + post.time + '分</span>' +
-                    '</div>' +
-                    '<img class="goat" src="' + goatImage + '" alt="感情">' +
-                '</div>'
+    function updatePostedTimes() {
+        $('.posted-time').each(function () {
+            let postedAt = Number($(this).attr('data-posted-at'));
+            let minutes = Math.max(
+                0,
+                Math.floor((Date.now() - postedAt) / 60000)
             );
+            $(this).text(formatPostedTime(minutes));
         });
     }
 
-    $('#newtab').click(function(){
-        // 全部の出品を表示
+    updatePostedTimes();
+    setInterval(updatePostedTimes, 60000);
+
+    // チャット・通話の表示
+    $('.letter').each(function () {
+        let call = $(this).attr('data-call');
+        $(this).find('.chat-option').addClass('selected');
+        $(this).find('.phone-option')
+            .toggleClass('selected', call === 'yes');
+    });
+
+    $('#newtab').on('click', function () {
         $('.letter').show();
-        // ボタンの色を変更
         $('#newtab').addClass('active');
         $('#expresstab').removeClass('active');
     });
 
-    // 速達
-    $('#expresstab').click(function(){
+    $('#expresstab').on('click', function () {
         $('.letter').hide();
         $('.letter.express').show();
-        // ボタンの色を変更
         $('#expresstab').addClass('active');
         $('#newtab').removeClass('active');
-
     });
 
-    // 出品をクリック
-    $(document).on('click', '.letter', function(){
+    // 出品カード右下のヤギ：ホバー時に耳や感情エフェクトをコマ送りアニメーション
+    const CARD_GOAT_HOVER_MAP = {
+        'images/joy.png': { hoverSrc: 'images/joy_hover.png', intervalMs: 240 },
+        'images/happy.jpg': { hoverSrc: 'images/joy_hover.png', intervalMs: 240 },
+        'images/fun.png': { hoverSrc: 'images/fun_hover.png', intervalMs: 260 },
+        'images/normal.png': { hoverSrc: 'images/normal_hover.png', intervalMs: 280 },
+        'images/sad.png': { hoverSrc: 'images/sad_hover.png', intervalMs: 360 },
+        'images/angry.jpg': { hoverSrc: 'images/angry_hover.png', intervalMs: 300 },
+    };
 
-        // 見出し
-        let title = $(this).find('h2').text();
+    const cardGoatLoaded = {};
+    Object.keys(CARD_GOAT_HOVER_MAP).forEach(function (baseSrc) {
+        const hoverSrc = CARD_GOAT_HOVER_MAP[baseSrc].hoverSrc;
+        const preImg = new Image();
+        preImg.onload = function () {
+            cardGoatLoaded[hoverSrc] = true;
+        };
+        preImg.src = hoverSrc;
+    });
 
-        // 内容
+    $(document).on('mouseenter', '.letter', function () {
+        const $card = $(this);
+        const $goat = $card.find('.goat');
+        if ($goat.length === 0) return;
+
+        const baseSrc = $goat.data('baseSrc') || $goat.attr('src');
+        const config = CARD_GOAT_HOVER_MAP[baseSrc];
+        if (!config) return;
+
+        $goat.data('baseSrc', baseSrc);
+
+        const prevTimer = $card.data('goatHoverTimer');
+        if (prevTimer) {
+            clearInterval(prevTimer);
+        }
+
+        let showingHover = true;
+        if (cardGoatLoaded[config.hoverSrc]) {
+            $goat.attr('src', config.hoverSrc);
+        }
+
+        const timerId = setInterval(function () {
+            showingHover = !showingHover;
+            if (showingHover && cardGoatLoaded[config.hoverSrc]) {
+                $goat.attr('src', config.hoverSrc);
+            } else {
+                $goat.attr('src', baseSrc);
+            }
+        }, config.intervalMs);
+
+        $card.data('goatHoverTimer', timerId);
+    });
+
+    $(document).on('mouseleave', '.letter', function () {
+        const $card = $(this);
+        const timerId = $card.data('goatHoverTimer');
+        if (timerId) {
+            clearInterval(timerId);
+            $card.removeData('goatHoverTimer');
+        }
+        const $goat = $card.find('.goat');
+        const baseSrc = $goat.data('baseSrc');
+        if (baseSrc) {
+            $goat.attr('src', baseSrc);
+        }
+    });
+
+    // 購入ステップを切り替える
+    function showPurchaseStep(step) {
+        $('.purchase-step').removeClass('is-active');
+        $(step).addClass('is-active');
+    }
+
+    // 出品カードをクリック
+    $(document).on('click', '.letter', function () {
+        let title = $(this).find('.letter-title h2').text();
         let description = $(this).find('.description').text();
-
-        // カテゴリー
         let category = $(this).find('.category').text();
-
-        // ポイント
         let point = $(this).find('.letter-info span').eq(0).text();
-
-        // 時間
         let time = $(this).find('.letter-info span').eq(2).text();
 
-        // 商品詳細に表示
         $('#modal-title').text(title);
         $('#modal-description').text(description);
         $('#modal-category').text(category);
@@ -114,99 +145,85 @@ $(document).ready(function () {
         $('#modal-time').text(time);
 
         // 感情
-        if($(this).hasClass('joy')){
-            $('#modalemotion').css('background-color','#e6a23c');
-        }
-        else if($(this).hasClass('fun')){
-            $('#modalemotion').css('background-color','#65a765');
-        }
-        else if($(this).hasClass('sad')){
-            $('#modalemotion').css('background-color','#7772c9');
-        }
-        else if($(this).hasClass('angry')){
-            $('#modalemotion').css('background-color','#d85c5c');
+        if ($(this).hasClass('joy')) {
+            $('#modalemotion').css('background-color', '#e5bc78');
+        } else if ($(this).hasClass('fun')) {
+            $('#modalemotion').css('background-color', '#91be96');
+        } else if ($(this).hasClass('sad')) {
+            $('#modalemotion').css('background-color', '#a6a0d4');
+        } else if ($(this).hasClass('angry')) {
+            $('#modalemotion').css('background-color', '#dfa0a5');
         }
 
         // 速達
-        if($(this).hasClass('express')){
+        if ($(this).hasClass('express')) {
             $('#modalexpress').show();
-        }
-        else{
+        } else {
             $('#modalexpress').hide();
         }
 
-        // 商品詳細を表示
+        // チャット・通話
+        $('#modal-chat-icon').addClass('selected');
+        if ($(this).attr('data-call') === 'yes') {
+            $('#modal-call-icon').addClass('selected');
+            $('#modal-call-icon').attr('alt', '通話可能');
+        } else {
+            $('#modal-call-icon').removeClass('selected');
+            $('#modal-call-icon').attr('alt', '通話不可');
+        }
+
+        // 新しいカードを開く時は詳細画面に戻す
+        showPurchaseStep('#detailStep');
         $('#detailmodal').fadeIn();
     });
 
-    $('#detailclose').click(function(){
+    $('#detailclose').on('click', function () {
         $('#detailmodal').fadeOut();
+        showPurchaseStep('#detailStep');
     });
 
-});
+    $('#detailmodal').on('click', function (event) {
+        if (event.target === this) {
+            $(this).fadeOut();
+            showPurchaseStep('#detailStep');
+        }
+    });
 
+    /* 詳細 → 購入確認 */
+    $('#buybutton').on('click', function () {
+        let point = $('#modal-point').text();
+        let pointNumber = parseInt(point.replace('pt', ''), 10);
+        let userPoint = parseInt($('#userpoint').text().replace('pt', ''), 10);
+        let afterPoint = userPoint - pointNumber;
 
+        if (afterPoint < 0) {
+            afterPoint = 0;
+        }
 
-// 指定した出品を削除する方法（Consoleで使用）
+        $('#confirmTitle').text($('#modal-title').text());
+        $('#confirmPoint').text(pointNumber);
+        $('#beforePoint').text(userPoint + 'pt');
+        $('#afterPoint').text(afterPoint + 'pt');
+        showPurchaseStep('#confirmStep');
+    });
 
-// localStorageから出品データを取得して配列に戻す
-// let posts = JSON.parse(localStorage.getItem('posts'));
+    /* 購入確認 → 詳細 */
+    $('#cancelBuyBtn').on('click', function () {
+        showPurchaseStep('#detailStep');
+    });
 
-// 指定した出品を削除
-// posts.splice(1, 1);
+    /* 購入確認 → 購入完了 */
+    $('#confirmBuyBtn').on('click', function () {
+        let pointNumber = parseInt($('#confirmPoint').text(), 10);
+        let userPoint = parseInt($('#userpoint').text().replace('pt', ''), 10);
+        let remainingPoint = Math.max(0, userPoint - pointNumber);
 
-// 削除した後のデータをlocalStorageに保存
-// localStorage.setItem('posts', JSON.stringify(posts));
+        $('#remainingPoint').text(remainingPoint + 'pt');
+        showPurchaseStep('#completeStep');
+    });
 
-
-// splice(位置, 削除する数)
-
-// 例
-// posts.splice(0, 1); → 0番の出品を削除
-// posts.splice(1, 1); → 1番の出品を削除
-// posts.splice(2, 1); → 2番の出品を削除
-
-// 配列の番号は0から始まる
-// 1つ目 → 0
-// 2つ目 → 1
-// 3つ目 → 2
-
-const detailStep = document.getElementById('detailStep');
-const confirmStep = document.getElementById('confirmStep');
-const completeStep = document.getElementById('completeStep');
-
-const buybutton = document.getElementById('buybutton');
-const cancelBuyBtn = document.getElementById('cancelBuyBtn');
-const confirmBuyBtn = document.getElementById('confirmBuyBtn');
-const startChatBtn = document.getElementById('startChatBtn');
-
-function showPurchaseStep(step) {
-    detailStep.classList.remove('is-active');
-    confirmStep.classList.remove('is-active');
-    completeStep.classList.remove('is-active');
-
-    step.classList.add('is-active');
-}
-
-/* 詳細 → 購入確認 */
-buybutton.addEventListener('click', () => {
-    const point = document.getElementById('modal-point').textContent;
-    document.getElementById('confirmPoint').textContent = point.replace('pt', '');
-
-    showPurchaseStep(confirmStep);
-});
-
-/* 購入確認 → 詳細 */
-cancelBuyBtn.addEventListener('click', () => {
-    showPurchaseStep(detailStep);
-});
-
-/* 購入確認 → 購入完了 */
-confirmBuyBtn.addEventListener('click', () => {
-    showPurchaseStep(completeStep);
-});
-
-/* 購入完了 → チャット画面 */
-startChatBtn.addEventListener('click', () => {
-    location.href = 'chat-room.html';
+    /* 購入完了 → チャット画面 */
+    $('#startChatBtn').on('click', function () {
+        location.href = 'chat-room.html';
+    });
 });
