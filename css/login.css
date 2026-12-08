@@ -414,10 +414,13 @@ body {
 /* 降ってくるお手紙 */
 .falling-letter {
     position: absolute;
-    top: -50px;
+    top: -70px;
     display: block;
+    width: 55px;
+    height: auto;
     pointer-events: none;
     user-select: none;
+    object-fit: contain;
     animation: letterFall linear forwards;
 }
 
@@ -441,3 +444,46 @@ body {
         opacity: 0;
     }
 }
+
+/* 左下の手紙の山 */
+.left-letter-pile {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+
+    width: 340px;
+    height: auto;
+
+    object-fit: contain;
+    object-position: left bottom;
+
+    pointer-events: none;
+    user-select: none;
+}
+
+/* 右下の手紙の山 */
+.right-letter-pile {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+
+    width: 340px;
+    height: auto;
+
+    object-fit: contain;
+    object-position: right bottom;
+
+    pointer-events: none;
+    user-select: none;
+}
+
+/* スマートフォン */
+@media (max-width: 600px) {
+
+    .left-letter-pile {
+        width: 180px;
+        opacity: 0.85;
+    }
+
+}
+

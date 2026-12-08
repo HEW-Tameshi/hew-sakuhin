@@ -193,19 +193,25 @@ function createFallingLetter() {
 
     if (!effectsArea) return;
 
-    // お手紙の要素を作成
-    const letter = document.createElement('span');
+    // お手紙の画像を作成
+    const letter = document.createElement('img');
 
     letter.className = 'falling-letter';
-    letter.textContent = '💌';
+
+    // お手紙の画像を指定
+    letter.src = 'images/letter.png';
+
+    // 装飾用画像として設定
+    letter.alt = '';
+    letter.setAttribute('aria-hidden', 'true');
 
     // 画面の横幅からランダムな位置を決める
-    const x = Math.random() * Math.max(0, window.innerWidth - 40);
+    const x = Math.random() * Math.max(0, window.innerWidth - 60);
     letter.style.left = x + 'px';
 
     // 大きさをランダムにする
-    const size = 18 + Math.random() * 15;
-    letter.style.fontSize = size + 'px';
+    const size = 35 + Math.random() * 30;
+    letter.style.width = size + 'px';
 
     // 落ちる時間をランダムにする
     const duration = 6 + Math.random() * 5;
@@ -215,9 +221,9 @@ function createFallingLetter() {
     effectsArea.appendChild(letter);
 
     // アニメーション終了後に削除
-    setTimeout(function() {
+    letter.addEventListener('animationend', function() {
         letter.remove();
-    }, duration * 1000);
+    });
 }
 
 // 1.5秒ごとにお手紙を生成
