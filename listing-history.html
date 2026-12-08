@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>出品履歴｜こころのめぇ～る便</title>
+    <link rel="stylesheet" href="css/listing-history.css">
+    <script src="js/listing-history.js" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <a class="back-button" href="profile.html" aria-label="プロフィールに戻る">‹</a>
+        <strong>こころのめぇ～る便</strong>
+        <span class="header-stamp" aria-hidden="true">✉</span>
+    </header>
+
+    <main class="listing-page">
+        <section class="page-heading">
+        <div class="heading-icon" aria-hidden="true">📮</div>
+        <div>
+            <p class="eyebrow">MY POST BOX</p>
+            <h1>出品したお手紙</h1>
+            <p class="heading-description">あなたが出品したお手紙を確認できます。</p>
+        </div>
+        </section>
+
+    <section class="summary-grid" aria-label="出品状況">
+      <article class="summary-card">
+        <span class="summary-icon" aria-hidden="true">💌</span>
+        <div><p>出品数</p><strong id="listingCount">0</strong><small> 件</small></div>
+      </article>
+      <article class="summary-card">
+        <span class="summary-icon" aria-hidden="true">🌷</span>
+        <div><p>販売完了</p><strong id="soldCount">0</strong><small> 件</small></div>
+      </article>
+      <article class="summary-card points-card">
+        <span class="summary-icon" aria-hidden="true">⭐</span>
+        <div><p>獲得ポイント</p><strong id="earnedPoints">0</strong><small> pt</small></div>
+      </article>
+    </section>
+
+    <section class="history-section">
+      <div class="history-heading">
+        <h2>出品履歴 <span>♡</span></h2>
+        <span id="resultCount">全 0 件</span>
+      </div>
+
+      <div class="filter-tabs" role="group" aria-label="出品状況で絞り込む">
+        <button class="filter-button active" type="button" data-filter="all" aria-pressed="true">すべて</button>
+        <button class="filter-button" type="button" data-filter="waiting" aria-pressed="false">購入待ち</button>
+        <button class="filter-button" type="button" data-filter="chatting" aria-pressed="false">取引中</button>
+        <button class="filter-button" type="button" data-filter="done" aria-pressed="false">販売完了</button>
+      </div>
+
+      <div class="listing-list" id="listingList">
+        <article class="listing-card" data-status="done" data-title="毎日がちょっと楽しくなるお手紙" data-category="たのしい" data-points="60" data-date="2026/10/20" data-description="最近あったうれしいことや、毎日を楽しく過ごすための小さなヒントをお届けします。気軽に読んでもらえたらうれしいです。" data-status-label="販売完了">
+          <div class="letter-seal seal-peach" aria-hidden="true">🌼</div>
+          <div class="letter-content">
+            <div class="letter-topline"><span class="category category-fun">♡ たのしい</span><span class="status status-done">販売完了</span></div>
+            <h3>毎日がちょっと楽しくなるお手紙</h3>
+            <p class="description">毎日を楽しく過ごすための小さなヒントをお届けします。</p>
+            <div class="letter-bottom">
+              <span class="letter-info">獲得ポイント <strong>60 pt</strong></span>
+              <span class="listing-date">出品日：2026/10/20</span>
+            </div>
+            <button class="detail-button" type="button">出品内容を確認する <span>›</span></button>
+          </div>
+          <div class="mascot" aria-hidden="true">🐑</div>
+        </article>
+
+        <article class="listing-card" data-status="chatting" data-title="悩みをゆっくり聞きます" data-category="なやみ" data-points="120" data-date="2026/10/18" data-description="まとまっていない気持ちでも大丈夫です。あなたのペースでお話しできるよう、ゆっくりお返事します。" data-status-label="取引中">
+          <div class="letter-seal seal-lilac" aria-hidden="true">💜</div>
+          <div class="letter-content">
+            <div class="letter-topline"><span class="category category-worry">♡ なやみ</span><span class="status status-chatting">取引中</span></div>
+            <h3>悩みをゆっくり聞きます</h3>
+            <p class="description">まとまっていない気持ちでも大丈夫。あなたのペースでお話ししましょう。</p>
+            <div class="letter-bottom">
+              <span class="letter-info">出品ポイント <strong>120 pt</strong></span>
+              <span class="listing-date">出品日：2026/10/18</span>
+            </div>
+            <button class="detail-button" type="button">出品内容を確認する <span>›</span></button>
+          </div>
+          <div class="mascot" aria-hidden="true">🐑</div>
+        </article>
+
+        <article class="listing-card" data-status="waiting" data-title="疲れた日にほっとできるお手紙" data-category="ストレス" data-points="85" data-date="2026/10/15" data-description="忙しい日や少し疲れてしまった日に、ほっと一息つけるような言葉をお届けします。" data-status-label="購入待ち">
+          <div class="letter-seal seal-blue" aria-hidden="true">☁️</div>
+          <div class="letter-content">
+            <div class="letter-topline"><span class="category category-stress">♡ ストレス</span><span class="status status-waiting">購入待ち</span></div>
+            <h3>疲れた日にほっとできるお手紙</h3>
+            <p class="description">少し疲れてしまった日に、ほっと一息つける言葉をお届けします。</p>
+            <div class="letter-bottom">
+              <span class="letter-info">出品ポイント <strong>85 pt</strong></span>
+              <span class="listing-date">出品日：2026/10/15</span>
+            </div>
+            <button class="detail-button" type="button">出品内容を確認する <span>›</span></button>
+          </div>
+          <div class="mascot" aria-hidden="true">🐑</div>
+        </article>
+      </div>
+      <p class="empty-message" id="emptyMessage" hidden>この条件の出品履歴はありません。<br>ほかの項目も確認してみてね 💌</p>
+    </section>
+  </main>
+
+  <!-- ナビ -->
+    <nav class="bottommenu">
+        <a href="index.html">
+            <img src="images/home.png" alt="ホーム">
+            <span>ホーム</span>
+        </a>
+        <a href="review1.html">
+            <img src="images/ai.png" alt="AI分析">
+            <span>AI分析</span>
+        </a>
+        <a href="#">
+            <img src="images/chat.png" alt="チャット">
+            <span>チャット</span>
+        </a>
+        <a href="post.html">
+            <img src="images/post.png" alt="出品">
+            <span>出品</span>
+        </a>
+    </nav>  
+
+  <dialog class="detail-dialog" id="detailDialog">
+    <button class="dialog-close" id="dialogClose" type="button" aria-label="閉じる">×</button>
+    <div class="dialog-envelope" aria-hidden="true">💌</div>
+    <p class="dialog-eyebrow">MY LISTING</p>
+    <h2 id="dialogTitle"></h2>
+    <p class="dialog-description" id="dialogDescription"></p>
+    <div class="dialog-info">
+      <p><span>カテゴリ</span><strong id="dialogCategory"></strong></p>
+      <p><span>出品日</span><strong id="dialogDate"></strong></p>
+      <p><span>設定ポイント</span><strong id="dialogPoints"></strong></p>
+      <p><span>販売状況</span><strong id="dialogStatus"></strong></p>
+    </div>
+    <button class="close-button" id="dialogCloseBottom" type="button">閉じる</button>
+  </dialog>
+</body>
+</html>
