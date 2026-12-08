@@ -428,7 +428,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 
 .goat-notice {
-  width: 158px;
+  width: 350px;
+  margin: 0 50px 0 0;
   position: fixed;
   right: 12px;
   bottom: 20px;
@@ -450,7 +451,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
   top: 23%;
   left: 10%;
   color: #5a4035;
-  font-size: 0.76rem;
+  font-size: 2rem;
   font-weight: 800;
   line-height: 1.25;
   text-align: center;
@@ -462,7 +463,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
   display: inline-block;
   margin: 0 1px;
   color: var(--pink-600);
-  font-size: 0.92rem;
+  font-size: 2rem;
 }
 
 .goat-notice.is-ending p {
