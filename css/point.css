@@ -20,12 +20,6 @@ header {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #f7caca;
-}
-
-#logo {
-  font-size: 24px;
-  font-weight: bold;
 }
 
 /* メイン */
@@ -462,10 +456,6 @@ header {
 
   header {
     height: 60px;
-  }
-
-  #logo {
-    font-size: 20px;
   }
 
   .point-page {

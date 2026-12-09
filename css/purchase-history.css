@@ -29,13 +29,11 @@ button, a {
 }
 .site-header {
   min-height: 68px;
-  padding: 10px 24px;
-  background: var(--pink);
+  padding: 0 24px;
   display: grid;
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
   text-align: center;
-  border-bottom: 1px solid #e8b4bc;
 }
 .back-button {
   width: 38px;
@@ -496,8 +494,8 @@ h1 {
     padding-bottom: 90px;
   }
   .site-header {
-    min-height: 60px;
-    padding: 8px 12px;
+    min-height: 65px;
+    padding: 0 12px;
     grid-template-columns: 36px 1fr 36px;
   }
   .purchase-page {

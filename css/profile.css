@@ -21,7 +21,6 @@ body {
 /* ヘッダー */
 header {
     height:70px;
-    background-color:#f7caca;
     display:flex;
     align-items:center;
     justify-content:center;

@@ -7,7 +7,6 @@ body {
 /* ヘッダー */
 header {
     height:70px;
-    background-color:#f7caca;
     display:flex;
     align-items:center;
     justify-content:center;
@@ -317,7 +316,7 @@ h1 {
 
 @media (max-width: 650px) {
     .site-header {
-        height: 62px;
+        height: 65px;
         padding: 0 12px;
     }
 

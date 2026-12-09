@@ -22,8 +22,6 @@ body {
 /* ヘッダー */
 header {
     height: 60px;
-    background-color: rgba(247, 202, 202, 0.75);
-    border-bottom: 1px solid rgba(210, 150, 160, 0.25);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -988,10 +986,6 @@ header {
     header {
         height: 55px;
         padding: 0 15px;
-    }
-
-    .logo {
-        font-size: 20px;
     }
 
     .top-menu {

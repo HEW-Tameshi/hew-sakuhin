@@ -24,19 +24,10 @@ body {
 
 header {
     height: 60px;
-    background-color: rgba(247, 202, 202, 0.75);
-    border-bottom: 1px solid rgba(210, 150, 160, 0.25);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 0 30px;
-}
-
-header .logo {
-    color: #4B3B40;
-    font-size: 24px;
-    font-weight: bold;
-    line-height: 1.2;
 }
 
 #post-page {
@@ -862,9 +853,6 @@ header .logo {
     header {
         height: 55px;
         padding: 0 15px;
-    }
-    header .logo {
-        font-size: 19px;
     }
     #post-page {
         width: calc(100% - 24px);
