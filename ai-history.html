@@ -5,48 +5,56 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI分析履歴 - こころのめぇ～る便</title>
     <link rel="stylesheet" href="css/site-header.css">
-    <link rel="stylesheet" href="css/pointgoat.css">
     <link rel="stylesheet" href="css/ai-history.css">
 </head>
 <body>
     <header class="site-header">
-        <div class="site-logo logo">こころのめぇ～る便</div>
+        <div class="site-logo">こころのめぇ～る便</div>
     </header>
 
     <main id="ai-history-page">
-        <div class="page-heading">
-            <h1>AI分析履歴</h1>
+        <section class="summary-card" aria-label="分析履歴のまとめ">
+            <div class="summary-main">
+                <div class="summary-mascot">
+                    <img src="images/goat-letter.png" alt="">
+                </div>
+                <div class="summary-copy">
+                    <span class="summary-label">MY EMOTION RECORD</span>
+                    <h1>AI分析履歴</h1>
+                    <p class="summary-description">これまでの気持ちを振り返る</p>
+                </div>
+            </div>
+            <div class="summary-total">
+                <p>分析回数</p>
+                <div class="summary-number">
+                    <strong id="analysis-count">0</strong>
+                    <small>回</small>
+                </div>
+            </div>
+            <div class="summary-bottom">あなたの気持ちを振り返る記録</div>
+        </section>
+
+        <div class="history-heading">
+            <h2>分析の記録</h2>
+            <span>新しい順</span>
         </div>
 
-        <div class="history-controls">
-            <label class="history-search">
-                <span class="search-icon" aria-hidden="true">⌕</span>
-                <input id="history-search" type="search" placeholder="キーワードで検索"
-                    aria-label="キーワードで検索">
-            </label>
-            <label class="emotion-filter">
-                <span class="visually-hidden">感情で絞り込む</span>
-                <select id="emotion-filter">
-                    <option value="all">すべての感情</option>
-                    <option value="joy">喜</option>
-                    <option value="fun">楽</option>
-                    <option value="sad">悲</option>
-                    <option value="angry">怒</option>
-                </select>
-            </label>
+        <div class="filter-tabs" id="emotion-filter" aria-label="感情で絞り込む">
+            <button type="button" class="filter-button active" data-filter="all">すべて</button>
+            <button type="button" class="filter-button" data-filter="joy">喜</button>
+            <button type="button" class="filter-button" data-filter="fun">楽</button>
+            <button type="button" class="filter-button" data-filter="sad">悲</button>
+            <button type="button" class="filter-button" data-filter="angry">怒</button>
         </div>
 
-        <p class="demo-notice">※表示内容はデモ用です。実際のAI分析結果ではありません。</p>
         <section id="history-list" class="history-list" aria-live="polite"></section>
-        <p id="history-empty" class="history-empty" role="status" hidden></p>
+        <p id="history-empty" class="empty-message" role="status" hidden>
+            該当する分析履歴がありません。
+        </p>
+        <p class="demo-note">※以下はデモ用の履歴です。実際のAI分析結果ではありません。</p>
     </main>
 
-    <div id="pointgoat">
-        <img src="images/pointsgoat.png" alt="ポイントを表示するヤギ">
-        <span id="userpoint">230pt</span>
-    </div>
-
-    <nav class="bottommenu" aria-label="メインメニュー">
+    <nav class="bottommenu">
         <a href="index.html">
             <img src="images/home.png" alt="ホーム">
             <span>ホーム</span>
@@ -67,6 +75,5 @@
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="js/ai-history.js"></script>
-    <script src="js/pointgoat.js"></script>
 </body>
 </html>
