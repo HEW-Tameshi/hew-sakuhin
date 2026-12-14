@@ -1,573 +1,449 @@
 /* 全体 */
+* {
+    box-sizing: border-box;
+}
+
 body {
-    margin:0;
-    font-family:Arial,sans-serif;
-    background-image:url('../images/background.png');
-    background-size:cover;
-    background-position:center;
-    background-repeat:no-repeat;
-    background-attachment:fixed;
-    color:#333;
+    margin: 0;
+    padding-bottom: 120px;
+    color: #333;
+    font-family: Arial, sans-serif;
+    background-image: url('../images/background.png');
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    background-size: cover;
 }
 
-/* ヘッダー */
 header {
-    height:70px;
-    background-color:#f7caca;
-    display:flex;
-    align-items:center;
-    justify-content:center;
+    display: flex;
+    height: 60px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 30px;
+    border-bottom: 1px solid rgba(210, 150, 160, 0.25);
+    background-color: rgba(247, 202, 202, 0.75);
 }
 
-/* レビュー画面 */
+header .logo {
+    color: #4b3b40;
+    font-size: 24px;
+    font-weight: bold;
+    line-height: 1.2;
+}
+
 #reviewpage {
-    display:flex;
-    justify-content:center;
-    padding:45px 20px 70px;
+    width: min(1200px, calc(100% - 48px));
+    margin: 24px auto;
 }
 
-/* レビュー全体 */
 #reviewbox {
-    position:relative;
-    width:720px;
-    background-color:#fffafa;
-    border:2px solid #777;
-    border-radius:25px;
-    padding:35px 55px 45px;
-    box-sizing:border-box;
-    box-shadow:0 0 18px rgba(230,150,160,0.35);
+    width: 100%;
 }
 
-/* 閉じる */
+.review-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.review-heading h1 {
+    margin: 0;
+    color: #493b40;
+    font-size: 28px;
+}
+
+#reviewmessage {
+    margin: 6px 0 0;
+    color: #806c73;
+    font-size: 15px;
+}
+
 #closebutton {
-    position:absolute;
-    top:20px;
-    right:22px;
-    width:45px;
-    height:45px;
-    border:3px solid #777;
-    border-radius:50%;
-    background-color:white;
-    color:#555;
-    font-size:28px;
-    cursor:pointer;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #ead1d6;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.8);
+    color: #806c73;
+    font-size: 24px;
+    cursor: pointer;
 }
 
 #closebutton:hover {
-    background-color:#f7caca;
+    background-color: #f7caca;
 }
 
-/* レビュータイトル */
-#reviewbox h1 {
-    text-align:center;
-    margin:0;
-    font-size:30px;
-}
-
-#reviewmessage {
-    text-align:center;
-    color:#777;
-    margin:10px 0 30px;
-}
-
-/* 各エリア */
-.reviewarea {
-    margin-bottom:30px;
-}
-
-/* 各タイトル */
-.reviewarea h2 {
-    text-align:center;
-    font-size:22px;
-    margin:15px 0;
-}
-
-/* AIまとめ */
-#summarybox {
-    min-height:150px;
-    background-color:#f7fbfc;
-    border:2px solid #777;
-    border-radius:15px;
-    padding:20px 25px;
-    box-sizing:border-box;
-    box-shadow:0 4px 10px rgba(0,0,0,0.08);
-}
-
-#summarytext {
-    margin:0;
-    font-size:16px;
-    line-height:1.9;
-    white-space:pre-line;
-}
-
-/* 星 */
-#stars {
-    display:flex;
-    justify-content:center;
-    gap:15px;
-    margin-top:5px;
-}
-
-.star {
-    font-size:58px;
-    color:#555;
-    cursor:pointer;
-    user-select:none;
-    transition:0.2s;
-}
-
-/* 選択した星 */
-.star.active {
-    color:#f4c542;
-    transform:scale(1.08);
-}
-
-#ratingtext {
-    text-align:center;
-    margin-top:5px;
-    color:#888;
-    font-size:14px;
-}
-
-/* コメント */
-#comment {
-    width:100%;
-    height:110px;
-    padding:15px;
-    border:2px solid #777;
-    border-radius:12px;
-    box-sizing:border-box;
-    resize:none;
-    font-size:16px;
-    font-family:Arial,sans-serif;
-    outline:none;
-}
-
-#comment:focus {
-    border-color:#e99ba4;
-    box-shadow:0 0 8px rgba(233,155,164,0.4);
-}
-
-/* チップ */
-#tipmessage {
-    text-align:center;
-    color:#777;
-    font-size:14px;
-}
-
-/* ポイント選択 */
-#tipbuttons {
-    display:flex;
-    justify-content:center;
-    flex-wrap:wrap;
-    gap:10px;
-    margin:15px 0;
-}
-
-.tipbutton {
-    min-width:85px;
-    padding:10px 15px;
-    border:2px solid #d9a0a7;
-    border-radius:20px;
-    background-color:white;
-    font-size:15px;
-    cursor:pointer;
-}
-
-.tipbutton:hover {
-    background-color:#fff0f0;
-}
-
-/* 選択中のポイント */
-.tipbutton.active {
-    background-color:#f7caca;
-    border-color:#d77f89;
-    font-weight:bold;
-}
-
-/* 選択したポイント */
-#pointbox {
-    width:190px;
-    height:58px;
-    margin:20px auto 0;
-    border:2px solid #777;
-    border-radius:30px;
-    background-color:white;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    gap:5px;
-    font-size:27px;
-    font-weight:bold;
-}
-
-#pointbuy {
-    text-align:center;
-    color:#c97b85;
-    font-size:14px;
-    cursor:pointer;
-}
-
-/* 送信 */
-#sendbutton {
-    display:block;
-    width:180px;
-    height:58px;
-    margin:35px auto 0;
-    border:2px solid #777;
-    border-radius:15px;
-    background-color:#f7caca;
-    font-size:21px;
-    font-weight:bold;
-    cursor:pointer;
-}
-
-#sendbutton:hover {
-    background-color:#f2b5b5;
-}
-
-/* 所持ポイントやぎ */
-#pointgoat {
-    position:fixed;
-    right:20px;
-    bottom:20px;
-    width:20vw;
-    max-width:350px;
-    min-width:220px;
-    z-index:90;
-}
-
-#pointgoat img {
-    width:100%;
-    display:block;
-}
-
-#userpoint {
-    position:absolute;
-    left:27%;
-    top:19%;
-    width:31%;
-    text-align:center;
-    font-size:clamp(22px,1.7vw,34px);
-    font-weight:bold;
-    font-family:"Segoe Print","Comic Sans MS",cursive;
-    color:#5a4035;
-    transform:rotate(-3deg);
-}
-
-
-/* ーーー変更ーーー */
-
-html,
-body {
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-}
-
-/* ヘッダーを除いた画面内に収める */
-#reviewpage {
-    width: 100%;
-    height: calc(100vh - 70px);
-    padding: 18px 24px;
-    box-sizing: border-box;
-    display: flex;
-    align-items: stretch;
-    justify-content: center;
-}
-
-/* レビュー画面を横長にする */
-#reviewbox {
-    width: min(1100px, calc(100vw - 48px));
-    height: 100%;
-    padding: 22px 45px;
-    box-sizing: border-box;
-
+.review-columns {
     display: grid;
-    grid-template-columns: 1.15fr 1fr;
-    grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 1fr) auto;
-    grid-template-areas:
-        "title title"
-        "message message"
-        "summary rating"
-        "comment tip"
-        "send send";
-    column-gap: 35px;
-    row-gap: 8px;
-    overflow: hidden;
-}
-
-/* タイトル */
-#reviewbox h1 {
-    grid-area: title;
-    font-size: 28px;
-    margin: 0;
-}
-
-/* 説明文 */
-#reviewmessage {
-    grid-area: message;
-    margin: 4px 0 8px;
-}
-
-/* 各エリアの配置 */
-.reviewarea {
-    min-width: 0;
-    min-height: 0;
-    margin: 0;
-}
-
-.reviewarea:nth-of-type(1) {
-    grid-area: summary;
-}
-
-.reviewarea:nth-of-type(2) {
-    grid-area: rating;
-}
-
-.reviewarea:nth-of-type(3) {
-    grid-area: comment;
-}
-
-.reviewarea:nth-of-type(4) {
-    grid-area: tip;
-}
-
-.reviewarea h2 {
-    margin: 5px 0 10px;
-    font-size: 20px;
-}
-
-/* AIまとめ */
-#summarybox {
-    min-height: 0;
-    height: calc(100% - 40px);
-    padding: 15px 20px;
-    overflow: hidden;
-}
-
-#summarytext {
-    font-size: 15px;
-    line-height: 1.7;
-}
-
-/* 評価 */
-#stars {
-    gap: 12px;
-    margin-top: 5px;
-}
-
-.star {
-    font-size: 48px;
-}
-
-#ratingtext {
-    margin: 2px 0 0;
-}
-
-/* コメント */
-#comment {
-    height: calc(100% - 40px);
-    min-height: 80px;
-}
-
-/* チップ */
-#tipmessage {
-    margin: 5px 0;
-}
-
-#tipbuttons {
-    flex-wrap: nowrap;
-    gap: 7px;
-    margin: 10px 0;
-}
-
-.tipbutton {
-    min-width: 66px;
-    padding: 8px 10px;
-    font-size: 14px;
-}
-
-#pointbox {
-    width: 165px;
-    height: 45px;
-    margin: 10px auto 0;
-    font-size: 23px;
-}
-
-#pointbuy {
-    margin: 7px 0 0;
-}
-
-/* 送信ボタン */
-#sendbutton {
-    grid-area: send;
-    width: 180px;
-    height: 48px;
-    margin: 5px auto 0;
-}
-
-/* 右下のヤギはそのまま表示 */
-#pointgoat {
-    right: 10px;
-    bottom: 5px;
-    width: 17vw;
-    max-width: 270px;
-    min-width: 180px;
-}
-
-
-
-#reviewbox {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 45px;
-    row-gap: 12px;
+    align-items: stretch;
+    gap: 24px;
 }
 
-/* 4つのエリアを同じ構造にする */
-.reviewarea {
-    width: 100%;
-    height: 100%;
+.review-panel {
     display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px;
+    border: 1px solid #ead1d6;
+    border-radius: 16px;
+    background-color: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 4px 12px rgba(170, 120, 130, 0.06);
+}
+
+.reviewarea {
+    display: flex;
+    min-width: 0;
     flex-direction: column;
 }
 
-/* 見出しの高さと位置を統一 */
-.reviewarea h2 {
-    height: 32px;
-    margin: 0 0 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
+.review-section-title {
+    margin: 0 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(210, 170, 180, 0.35);
+    color: #6b4b4b;
+    font-size: 16px;
+    font-weight: 600;
 }
 
-/* AIまとめとコメントの入力枠 */
-#summarybox,
+/* レビュー */
+#summarybox {
+    min-height: 150px;
+    padding: 16px;
+    border: 1px solid #dfcdd2;
+    border-radius: 10px;
+    background-color: #fff7f8;
+    overflow-wrap: anywhere;
+}
+
+#summarytext {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.8;
+    white-space: pre-line;
+}
+
 #comment {
     width: 100%;
-    flex: 1;
+    min-height: 150px;
+    padding: 14px;
+    border: 1px solid #dfcdd2;
+    border-radius: 10px;
+    outline: none;
+    background-color: #fff;
+    color: #493b40;
+    font-family: inherit;
+    font-size: 14px;
+    resize: none;
 }
 
-/* 評価エリアを中央に揃える */
-.reviewarea:nth-of-type(2) {
+#comment:focus {
+    border-color: #d69aa8;
+    box-shadow: 0 0 0 3px rgba(214, 154, 168, 0.12);
+}
+
+/* 評価・チップ */
+.rating-area,
+.tip-area {
     align-items: center;
+    text-align: center;
+}
+
+@media (min-width: 901px) {
+    .rating-area,
+    .tip-area {
+        flex: 1;
+    }
+}
+
+.rating-area .review-section-title,
+.tip-area .review-section-title {
+    width: 100%;
+    text-align: left;
 }
 
 #stars {
-    width: 100%;
-    margin: 20px 0 0;
+    display: flex;
     justify-content: center;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.star {
+    color: #a58a90;
+    font-size: 44px;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.15s, color 0.15s;
+}
+
+.star.active {
+    color: #efbd49;
+    transform: scale(1.08);
+}
+
+.rating-area #stars {
+    margin-top: auto;
+}
+
+.rating-area #ratingtext {
+    margin: 8px 0 auto;
 }
 
 #ratingtext {
-    width: 100%;
     margin: 8px 0 0;
-}
-
-/* チップエリアを中央に揃える */
-.reviewarea:nth-of-type(4) {
-    align-items: center;
+    color: #806c73;
+    font-size: 14px;
 }
 
 #tipmessage {
     width: 100%;
-    margin: 5px 0 8px;
+    margin: 0 0 8px;
+    color: #806c73;
+    font-size: 14px;
 }
 
 #tipbuttons {
+    display: grid;
     width: 100%;
-    margin: 7px 0;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.tipbutton {
+    height: 36px;
+    min-width: 0;
+    padding: 0 5px;
+    border: 1px solid #ead1d6;
+    border-radius: 20px;
+    background-color: #fff;
+    color: #806c73;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.tipbutton:hover {
+    background-color: #fff4f5;
+}
+
+.tipbutton.active {
+    background-color: #f7caca;
+    color: #a95568;
+    font-weight: 600;
 }
 
 #pointbox {
-    margin: 10px auto 0;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    margin: 12px auto 0;
+}
+
+.point-label {
+    color: #887579;
+    font-size: 12px;
+}
+
+.point-value {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    color: #a95568;
+    font-size: 24px;
+    font-weight: 600;
 }
 
 #pointbuy {
-    width: 100%;
-    margin: 7px 0 0;
+    margin: 8px 0 0;
+    color: #c26776;
+    font-size: 11px;
+    line-height: 1.5;
+    cursor: pointer;
 }
 
+#pointbuy:hover {
+    text-decoration: underline;
+}
 
-/* ---------------------------------------------- */
+#sendbutton {
+    display: block;
+    width: 280px;
+    max-width: 100%;
+    height: 46px;
+    margin: 24px auto 0;
+    border: 1px solid #e4b5bd;
+    border-radius: 10px;
+    background-color: #f7caca;
+    color: #a95568;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, box-shadow 0.2s;
+}
 
-/* モーダル表示 */
+#sendbutton:hover {
+    background-color: #efb8b8;
+    box-shadow: 0 3px 8px rgba(180, 100, 120, 0.1);
+}
 
-#sendconfirmmodal {
-    display: none;
+/* フッター */
+.bottommenu {
     position: fixed;
-    inset: 0;
-    background-color: rgba(0, 0, 0, 0.55);
-    z-index: 200;
-
+    bottom: 0;
+    left: 0;
+    z-index: 100;
+    display: grid;
+    width: 100%;
+    height: 75px;
+    grid-template-columns: repeat(4, 70px);
+    column-gap: 90px;
     align-items: center;
     justify-content: center;
+    border-top: 1px solid #aaa;
+    background-color: #f7caca;
+}
+
+.bottommenu a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    color: inherit;
+    text-decoration: none;
+}
+
+.bottommenu img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    transition: transform 0.2s;
+}
+
+.bottommenu a:hover img {
+    transform: scale(1.15);
+}
+
+.bottommenu span {
+    margin-top: -2px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+#pointgoat {
+    position: fixed;
+    right: 15px;
+    bottom: 65px;
+    z-index: 90;
+    width: 13vw;
+    max-width: 230px;
+    min-width: 150px;
+}
+
+#pointgoat img {
+    display: block;
+    width: 100%;
+}
+
+#userpoint {
+    position: absolute;
+    top: 19%;
+    left: 27%;
+    width: 31%;
+    color: #5a4035;
+    font-family: "Segoe Print", "Comic Sans MS", cursive;
+    font-size: clamp(16px, 1.7vw, 34px);
+    font-weight: bold;
+    text-align: center;
+    transform: rotate(-3deg);
+}
+
+/* 確認モーダル */
+#sendconfirmmodal {
+    position: fixed;
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background-color: rgba(0, 0, 0, 0.55);
+    inset: 0;
 }
 
 #sendconfirmwindow {
     position: relative;
     width: 520px;
-    max-width: calc(100% - 40px);
-    padding: 30px 40px;
-    box-sizing: border-box;
-    background-color: #fffafa;
-    border: 3px solid #777;
-    border-radius: 22px;
+    max-width: 100%;
+    max-height: calc(100vh - 40px);
+    padding: 30px 32px;
+    overflow-y: auto;
+    border: 1px solid #ead1d6;
+    border-radius: 20px;
+    background-color: #fff;
+    box-shadow: 0 8px 25px rgba(170, 120, 130, 0.15);
     text-align: center;
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
 }
 
 #sendconfirmclose {
     position: absolute;
-    top: 15px;
-    right: 15px;
-    width: 38px;
-    height: 38px;
-    border: 2px solid #777;
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #ead1d6;
     border-radius: 50%;
-    background-color: white;
-    color: #555;
-    font-size: 23px;
+    background-color: #fff;
+    color: #806c73;
+    font-size: 22px;
     cursor: pointer;
 }
 
 .send-confirm-icon {
-    width: 68px;
-    height: 68px;
+    display: flex;
+    width: 64px;
+    height: 64px;
+    align-items: center;
+    justify-content: center;
     margin: 0 auto 10px;
     border-radius: 50%;
     background-color: #fff0f2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 34px;
-    box-shadow: 0 4px 12px rgba(232, 106, 122, 0.25);
+    font-size: 32px;
 }
 
 .send-step-label {
     margin: 0 0 5px;
-    color: #e86f7d;
+    color: #c26776;
     font-size: 12px;
     font-weight: bold;
     letter-spacing: 2px;
 }
 
 #sendconfirmwindow h2 {
-    margin: 5px 0 20px;
-    font-size: 25px;
+    margin: 5px 0 18px;
+    color: #493b40;
+    font-size: 22px;
 }
 
 .send-confirm-summary {
-    padding: 18px 20px;
+    padding: 18px;
+    border: 1px solid #ead1d6;
+    border-radius: 12px;
     background-color: #fff7f8;
-    border: 2px solid #f3c3c9;
-    border-radius: 15px;
 }
 
 .send-summary-label {
     margin: 0;
-    color: #777;
+    color: #806c73;
     font-size: 14px;
 }
 
@@ -576,15 +452,15 @@ body {
 }
 
 .send-tip-point strong {
-    color: #e86f7d;
-    font-size: 27px;
+    color: #c26776;
+    font-size: 25px;
 }
 
 .send-point-change {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 35px;
+    gap: 24px;
     padding-top: 15px;
     border-top: 1px dashed #e5aeb5;
 }
@@ -596,53 +472,160 @@ body {
 }
 
 .send-point-change div span {
-    color: #777;
+    color: #806c73;
     font-size: 13px;
 }
 
 .send-point-change div strong {
     color: #817fd1;
-    font-size: 23px;
+    font-size: 21px;
 }
 
 .send-point-arrow {
-    color: #e86f7d;
+    color: #c26776;
 }
 
 #sendConfirmMessage {
     margin: 18px 0;
-    color: #777;
+    color: #806c73;
     font-size: 14px;
 }
 
 .send-confirm-buttons {
     display: flex;
     justify-content: center;
-    gap: 15px;
+    gap: 12px;
 }
 
 .send-confirm-buttons button {
-    min-width: 170px;
-    padding: 13px 18px;
-    border: 2px solid #777;
-    border-radius: 15px;
-    font-size: 16px;
-    font-weight: bold;
+    min-width: 0;
+    flex: 1;
+    padding: 12px 14px;
+    border: 1px solid #ead1d6;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
     cursor: pointer;
 }
 
 #sendCancelButton {
-    background-color: white;
-    color: #555;
+    background-color: #fff;
+    color: #806c73;
 }
 
 #sendConfirmButton {
     background-color: #f7caca;
-    color: #333;
+    color: #a95568;
 }
 
 #sendConfirmButton:disabled {
-    background-color: #ddd;
+    background-color: #eee;
     color: #999;
     cursor: not-allowed;
+}
+
+/* レスポンシブ */
+@media (max-width: 900px) {
+    #reviewpage {
+        width: calc(100% - 32px);
+        margin-top: 20px;
+    }
+
+    .review-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 650px) {
+    header {
+        height: 55px;
+        padding: 0 15px;
+    }
+
+    header .logo {
+        font-size: 19px;
+    }
+
+    #reviewpage {
+        width: calc(100% - 24px);
+        margin-top: 16px;
+    }
+
+    .review-heading {
+        margin-bottom: 14px;
+    }
+
+    .review-heading h1 {
+        font-size: 24px;
+    }
+
+    #reviewmessage {
+        font-size: 14px;
+    }
+
+    .review-panel {
+        gap: 18px;
+        padding: 18px;
+    }
+
+    #stars {
+        gap: 8px;
+    }
+
+    .star {
+        font-size: 40px;
+    }
+
+    .tipbutton {
+        padding: 0 3px;
+        font-size: 12px;
+    }
+
+    #pointgoat {
+        right: 8px;
+        bottom: 65px;
+        width: 140px;
+        min-width: 0;
+    }
+
+    #userpoint {
+        font-size: 16px;
+    }
+
+    #sendconfirmwindow {
+        padding: 26px 20px;
+    }
+
+    .send-point-change {
+        gap: 12px;
+    }
+
+    .send-point-change div strong {
+        font-size: 18px;
+    }
+
+    .send-confirm-buttons {
+        flex-direction: column;
+    }
+
+    .bottommenu {
+        height: 70px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 20px;
+        justify-content: stretch;
+    }
+
+    .bottommenu a {
+        padding: 0 7px;
+    }
+
+    .bottommenu img {
+        width: 31px;
+        height: 31px;
+    }
+
+    .bottommenu span {
+        font-size: 11px;
+    }
 }

@@ -14,52 +14,66 @@
     </header>
     <main id="reviewpage">
         <div id="reviewbox">
-            <button id="closebutton">×</button>
-            <h1>レビュー</h1>
-            <p id="reviewmessage">今回の相談はいかがでしたか？</p>
-
-            <section class="reviewarea">
-                <h2>― AIまとめ ―</h2>
-                <div id="summarybox">
-                    <p id="summarytext"></p>
+            <div class="review-heading">
+                <div class="review-heading-copy">
+                    <h1>レビュー</h1>
+                    <p id="reviewmessage">今回の相談はいかがでしたか？</p>
                 </div>
-            </section>
+                <button id="closebutton" type="button" aria-label="閉じる">×</button>
+            </div>
 
-            <section class="reviewarea">
-                <h2>― 評価 ―</h2>
-                <div id="stars">
-                    <span class="star">☆</span>
-                    <span class="star">☆</span>
-                    <span class="star">☆</span>
-                    <span class="star">☆</span>
-                    <span class="star">☆</span>
-                </div>
-                <p id="ratingtext">星を選択してください</p>
-            </section>
+            <div class="review-columns">
+                <div class="review-panel">
+                    <section class="reviewarea">
+                        <h2 class="review-section-title">AIまとめ</h2>
+                        <div id="summarybox">
+                            <p id="summarytext"></p>
+                        </div>
+                    </section>
 
-            <section class="reviewarea">
-                <h2>― コメント ―</h2>
-                <textarea id="comment">親身になって寄りそって話を聞いてくれた。</textarea>
-            </section>
-
-            <section class="reviewarea">
-                <h2>― チップ ―</h2>
-                <p id="tipmessage">感謝の気持ちをポイントで送れます</p>
-                <div id="tipbuttons">
-                    <button class="tipbutton" data-point="0">なし</button>
-                    <button class="tipbutton" data-point="50">50pt</button>
-                    <button class="tipbutton active" data-point="100">100pt</button>
-                    <button class="tipbutton" data-point="200">200pt</button>
-                    <button class="tipbutton" data-point="300">300pt</button>
+                    <section class="reviewarea">
+                        <h2 class="review-section-title">コメント</h2>
+                        <textarea id="comment">親身になって寄りそって話を聞いてくれた。</textarea>
+                    </section>
                 </div>
 
-                <div id="pointbox">
-                    <span id="point">100</span>
-                    <span>pt</span>
+                <div class="review-panel">
+                    <section class="reviewarea rating-area">
+                        <h2 class="review-section-title">評価</h2>
+                        <div id="stars">
+                            <span class="star">☆</span>
+                            <span class="star">☆</span>
+                            <span class="star">☆</span>
+                            <span class="star">☆</span>
+                            <span class="star">☆</span>
+                        </div>
+                        <p id="ratingtext">星を選択してください</p>
+                    </section>
+
+                    <section class="reviewarea tip-area">
+                        <h2 class="review-section-title">チップ</h2>
+                        <p id="tipmessage">感謝の気持ちをポイントで送れます</p>
+                        <div id="tipbuttons">
+                            <button class="tipbutton" data-point="0" type="button">なし</button>
+                            <button class="tipbutton" data-point="50" type="button">50pt</button>
+                            <button class="tipbutton active" data-point="100" type="button">100pt</button>
+                            <button class="tipbutton" data-point="200" type="button">200pt</button>
+                            <button class="tipbutton" data-point="300" type="button">300pt</button>
+                        </div>
+
+                        <div id="pointbox">
+                            <span class="point-label">選択したチップ</span>
+                            <span class="point-value">
+                                <span id="point">100</span>
+                                <span>pt</span>
+                            </span>
+                        </div>
+                        <p id="pointbuy">ポイント追加購入はこちら ▶</p>
+                    </section>
                 </div>
-                <p id="pointbuy">ポイント追加購入はこちら ▶</p>
-            </section>
-            <button id="sendbutton">送信</button>
+            </div>
+
+            <button id="sendbutton" type="button">送信</button>
         </div>
     </main>
     
@@ -111,9 +125,28 @@
         </div>
 </div>
     <div id="pointgoat">
-        <img src="images/pointsgoat.png" alt="ヤギ">
+        <img src="images/pointsgoat.png" alt="ポイントを表示するヤギ">
         <span id="userpoint">230pt</span>
     </div>
+
+    <nav class="bottommenu">
+        <a href="index.html">
+            <img src="images/home.png" alt="ホーム">
+            <span>ホーム</span>
+        </a>
+        <a href="review1.html">
+            <img src="images/ai.png" alt="AI分析">
+            <span>AI分析</span>
+        </a>
+        <a href="#">
+            <img src="images/chat.png" alt="チャット">
+            <span>チャット</span>
+        </a>
+        <a href="post.html">
+            <img src="images/post.png" alt="出品">
+            <span>出品</span>
+        </a>
+    </nav>
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="js/review1.js"></script>
