@@ -1,0 +1,646 @@
+
+/* 全体設定 */
+
+body {
+    margin: 0;
+    padding: 0 0 110px;
+    color: #76545f;
+    font-family: "Yu Gothic", "Meiryo", sans-serif;
+
+    background:
+        radial-gradient(circle at 10% 15%, #ffe2eb 0, transparent 25%),
+        radial-gradient(circle at 90% 80%, #ffe5ed 0, transparent 28%),
+        #fff8fa;
+}
+
+
+/* 通知ページ */
+
+.notification-page {
+    width: min(1100px, calc(100% - 40px));
+    margin: 45px auto;
+}
+
+
+/* ページタイトル */
+
+.notification-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 25px 35px;
+    margin-bottom: 25px;
+
+    background: rgba(255, 255, 255, 0.48);
+    border: 1px dashed #e8bdca;
+    border-radius: 25px;
+}
+
+.notification-heading img {
+    width: 110px;
+    height: auto;
+    animation: goat-fuwafuwa 3s ease-in-out infinite;
+}
+
+.notification-label {
+    color: #c58b9e;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 4px;
+}
+
+.notification-heading h1 {
+    margin: 8px 0;
+    color: #986a7a;
+    font-size: 30px;
+}
+
+.notification-subtitle {
+    color: #ad909a;
+    font-size: 14px;
+}
+
+
+/* 通知のまとめ */
+
+.notification-summary {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 25px 35px;
+    margin-bottom: 45px;
+
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid #e9c9d4;
+    border-radius: 20px;
+    box-shadow: 0 5px 18px #d9a8b822;
+}
+
+.summary-icon {
+    display: grid;
+    place-items: center;
+    width: 55px;
+    height: 55px;
+    border-radius: 50%;
+    background: #fff0f5;
+    color: #cf8ba2;
+    font-size: 28px;
+}
+
+.notification-summary p {
+    margin: 0 0 5px;
+    color: #a88c96;
+    font-size: 13px;
+}
+
+.notification-summary > div:nth-child(2) strong {
+    color: #bd718a;
+    font-size: 28px;
+}
+
+.notification-summary > div:nth-child(2) span {
+    color: #bd718a;
+    font-size: 13px;
+}
+
+.unread-count {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    padding-left: 25px;
+    border-left: 1px dashed #e3bdca;
+}
+
+.unread-count span {
+    color: #a88c96;
+    font-size: 13px;
+}
+
+.unread-count strong {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #df91aa;
+    color: white;
+    font-size: 15px;
+}
+
+
+/* 通知一覧 */
+
+.notification-section {
+    margin-bottom: 50px;
+}
+
+.notification-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.notification-title h2 {
+    margin: 0;
+    color: #936575;
+    font-size: 23px;
+}
+
+#read-all {
+    padding: 9px 16px;
+    border: 1px solid #e6c4cf;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.65);
+    color: #ad7b8c;
+    font-family: inherit;
+    cursor: pointer;
+    transition: 0.25s;
+}
+
+#read-all:hover {
+    background: #f4dce5;
+}
+
+
+/* 絞り込みタブ */
+
+.notification-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 25px;
+}
+
+.notification-tab {
+    padding: 10px 25px;
+    border: 1px solid #e8c8d2;
+    border-radius: 25px;
+    background: rgba(255, 255, 255, 0.7);
+    color: #a77d8b;
+    font-family: inherit;
+    cursor: pointer;
+    transition: 0.25s;
+}
+
+.notification-tab:hover {
+    background: #fff0f5;
+}
+
+.notification-tab.active {
+    background: #df8da7;
+    border-color: #df8da7;
+    color: white;
+    box-shadow: 0 4px 10px #d98ba555;
+}
+
+
+/* 通知カード一覧 */
+
+.notification-list {
+    display: grid;
+    gap: 18px;
+}
+
+
+/* 通知カード */
+
+.notification-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 25px 55px 25px 25px;
+
+    background: rgba(255, 253, 253, 0.62);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+
+    border: 1px solid rgba(220, 180, 194, 0.55);
+    border-radius: 20px;
+    box-shadow: 0 5px 18px rgba(217, 168, 184, 0.12);
+
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.notification-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 22px #d9a8b844;
+}
+
+.notification-card.unread {
+    background: rgba(255, 239, 245, 0.72);
+    border: 1px solid #e5b0c2;
+}
+
+.notification-card[hidden] {
+    display: none;
+}
+
+
+/* 通知アイコン */
+
+.notification-card-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    font-size: 27px;
+    border: 1px solid #e9c5d1;
+}
+
+.letter-icon {
+    background: #fff0ed;
+    color: #c77e97;
+}
+
+.point-icon {
+    background: #fff0f5;
+    color: #d58ba5;
+}
+
+.system-icon {
+    background: #f4efff;
+    color: #a18bbd;
+}
+
+
+/* 通知内容 */
+
+.notification-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.notification-card-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.notification-category {
+    color: #b48696;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.notification-new {
+    padding: 3px 10px;
+    border-radius: 15px;
+    background: #f5d5df;
+    color: #b86d87;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.notification-content h3 {
+    margin: 0 0 8px;
+    color: #805e69;
+    font-size: 17px;
+}
+
+.notification-content p {
+    margin: 0 0 10px;
+    color: #a28a92;
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+.notification-time {
+    color: #b9a1a9;
+    font-size: 11px;
+}
+
+
+/* 通知削除ボタン */
+
+.delete-notification {
+    position: absolute;
+    top: 15px;
+    right: 17px;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #bd91a0;
+    font-size: 21px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.delete-notification:hover {
+    background: #f8e2e9;
+    color: #bd718a;
+}
+
+
+/* 通知がない場合 */
+
+.notification-empty {
+    padding: 55px 20px;
+    text-align: center;
+    color: #a88c96;
+}
+
+.notification-empty[hidden] {
+    display: none;
+}
+
+.notification-empty div {
+    font-size: 45px;
+}
+
+.notification-empty h3 {
+    color: #986a7a;
+}
+
+
+/* 通知詳細ダイアログ */
+
+.notification-dialog {
+    position: fixed;
+    width: min(480px, calc(100% - 36px));
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 40px 35px 30px;
+
+    border: 2px solid #f0d1dc;
+    border-radius: 28px;
+    background: #fffafb;
+    color: #80616b;
+
+    box-shadow: 0 20px 60px #ae708744;
+    animation: letter-open 0.35s ease;
+}
+
+.notification-dialog::backdrop {
+    background: rgba(116, 75, 91, 0.38);
+    backdrop-filter: blur(7px);
+}
+
+.dialog-close {
+    position: absolute;
+    top: 12px;
+    right: 15px;
+    width: 35px;
+    height: 35px;
+    border: none;
+    border-radius: 50%;
+    background: #fff0f5;
+    color: #bd8295;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.dialog-envelope {
+    margin-bottom: 10px;
+    text-align: center;
+}
+
+.dialog-envelope img {
+    width: 120px;
+    height: auto;
+}
+
+.dialog-label {
+    color: #c58b9e;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 4px;
+    text-align: center;
+}
+
+.notification-dialog h2 {
+    margin: 15px 0;
+    color: #805b69;
+    font-size: 20px;
+    text-align: center;
+}
+
+.dialog-description {
+    padding: 20px;
+    border-radius: 16px;
+    background: #fff1f6;
+    color: #927783;
+    font-size: 14px;
+    line-height: 2;
+    white-space: pre-wrap;
+}
+
+.dialog-time {
+    color: #b59aa4;
+    font-size: 12px;
+    text-align: right;
+}
+
+.dialog-close-button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 15px;
+    border: none;
+    border-radius: 30px;
+    background: linear-gradient(135deg, #edb1c3, #d987a2);
+    color: white;
+    font-family: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.25s;
+}
+
+.dialog-close-button:hover {
+    transform: translateY(-3px);
+}
+
+
+/* 下部ナビゲーション */
+
+.bottommenu {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 75px;
+    background-color: #f7caca;
+    border-top: 1px solid #aaa;
+    display: grid;
+    grid-template-columns: repeat(4, 70px);
+    column-gap: 90px;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+}
+
+.bottommenu a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.bottommenu img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    transition: transform 0.2s;
+}
+
+.bottommenu span {
+    margin-top: -2px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.bottommenu a:hover img {
+    transform: scale(1.15);
+}
+
+
+/* アニメーション */
+
+@keyframes goat-fuwafuwa {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+@keyframes letter-open {
+    from {
+        opacity: 0;
+        transform: translateY(15px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+
+/* スマートフォン対応 */
+
+@media (max-width: 1000px) {
+
+    .notification-page {
+        width: min(100% - 30px, 700px);
+    }
+
+    .notification-heading {
+        padding: 22px;
+    }
+
+    .notification-card {
+        padding: 20px 45px 20px 20px;
+    }
+}
+
+@media (max-width: 650px) {
+
+    body {
+        padding-bottom: 90px;
+    }
+
+    .notification-page {
+        width: calc(100% - 24px);
+        margin: 25px auto;
+    }
+
+    .notification-heading {
+        padding: 20px;
+    }
+
+    .notification-heading h1 {
+        font-size: 24px;
+    }
+
+    .notification-heading img {
+        width: 75px;
+    }
+
+    .notification-summary {
+        padding: 18px;
+        gap: 12px;
+    }
+
+    .summary-icon {
+        width: 43px;
+        height: 43px;
+        font-size: 22px;
+    }
+
+    .unread-count {
+        padding-left: 12px;
+        gap: 6px;
+    }
+
+    .notification-title h2 {
+        font-size: 19px;
+    }
+
+    #read-all {
+        padding: 8px 11px;
+        font-size: 11px;
+    }
+
+    .notification-tab {
+        flex: 1;
+        padding: 9px 10px;
+        font-size: 12px;
+    }
+
+    .notification-card {
+        gap: 13px;
+        padding: 18px 38px 18px 15px;
+        border-radius: 16px;
+    }
+
+    .notification-card-icon {
+        width: 45px;
+        height: 45px;
+        font-size: 21px;
+    }
+
+    .notification-content h3 {
+        font-size: 14px;
+    }
+
+    .notification-content p {
+        font-size: 12px;
+    }
+
+    .bottommenu {
+        height: 70px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        column-gap: 0;
+        justify-content: stretch;
+    }
+
+    .bottommenu a {
+        padding: 0 7px;
+    }
+
+    .bottommenu img {
+        width: 31px;
+        height: 31px;
+    }
+
+    .bottommenu span {
+        font-size: 11px;
+    }
+
+    .notification-dialog {
+        padding: 38px 22px 25px;
+    }
+}
+
