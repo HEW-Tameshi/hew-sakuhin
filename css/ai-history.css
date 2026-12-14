@@ -1,0 +1,584 @@
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+    display: none;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    font-family: Arial, sans-serif;
+    background-image: url('../images/background.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    color: #403638;
+}
+
+.site-header {
+    background-color: transparent;
+    border-bottom: 0;
+}
+
+#ai-history-page {
+    width: calc(100% - 64px);
+    max-width: 1160px;
+    margin: 24px auto 110px;
+    padding-bottom: 120px;
+    box-sizing: border-box;
+}
+
+.page-heading {
+    margin-bottom: 22px;
+    text-align: center;
+}
+
+.page-heading h1 {
+    margin: 0;
+    color: #403638;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.page-heading p {
+    margin: 6px 0 0;
+    color: #887579;
+    font-size: 13px;
+}
+
+.history-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: 740px;
+    margin: 0 auto;
+}
+
+.history-search {
+    flex: 1;
+    min-width: 0;
+}
+
+.emotion-filter {
+    width: 150px;
+    flex: 0 0 150px;
+}
+
+.history-search input {
+    border-radius: 24px;
+}
+
+.emotion-filter select {
+    width: 100%;
+    border-radius: 12px;
+}
+
+.history-search {
+    position: relative;
+}
+
+.search-icon {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    z-index: 1;
+    color: #a87583;
+    font-size: 22px;
+    line-height: 1;
+    pointer-events: none;
+    transform: translateY(-50%);
+}
+
+.history-search input,
+.emotion-filter select {
+    height: 44px;
+    border: 1px solid #e3c5cb;
+    border-radius: 25px;
+    background-color: rgba(255, 255, 255, 0.75);
+    color: #493b40;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+
+.history-search input {
+    width: 100%;
+    padding: 0 16px 0 44px;
+    box-shadow: 0 2px 8px rgba(170, 120, 130, 0.06);
+}
+
+.history-search input::placeholder {
+    color: #a08b91;
+}
+
+.history-search input:focus,
+.emotion-filter select:focus {
+    border-color: #d69aa8;
+    background-color: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 0 0 3px rgba(214, 154, 168, 0.12);
+}
+
+.emotion-filter select {
+    min-width: 150px;
+    padding: 0 32px 0 12px;
+    cursor: pointer;
+}
+
+.demo-notice {
+    margin: 4px 0 0;
+    color: #887579;
+    font-size: 12px;
+    line-height: 14px;
+}
+
+.history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    margin-top: 8px;
+}
+
+.history-month {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.month-title {
+    margin: 0;
+    color: #887579;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.month-cards {
+    /* 月ごとの履歴カードを2列で表示します。 */
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+
+/* 分析履歴カード */
+.history-card {
+    position: relative;
+    min-width: 0;
+    display: flex;
+    min-height: 185px;
+    flex-direction: column;
+    padding: 18px 24px;
+    border: 1px solid rgba(150, 120, 120, 0.35);
+    border-radius: 16px;
+    background-color: rgba(255, 250, 250, 0.72);
+    box-shadow: 0 4px 12px rgba(140, 85, 100, 0.06);
+    box-sizing: border-box;
+    overflow: visible;
+    transition: background-color 0.2s, box-shadow 0.2s;
+}
+
+.history-card.joy .emotion-color {
+    background-color: #e5bc78;
+}
+
+.history-card.fun .emotion-color {
+    background-color: #91be96;
+}
+
+.history-card.sad .emotion-color {
+    background-color: #a6a0d4;
+}
+
+.history-card.angry .emotion-color {
+    background-color: #dfa0a5;
+}
+
+.history-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: #887579;
+    font-size: 12px;
+}
+
+.history-emotion {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.history-card .emotion-color {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 6px;
+    margin: 0;
+    border-radius: 10px;
+}
+
+.emotion-label {
+    display: inline-flex;
+    min-width: 28px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.history-card.joy .emotion-label {
+    background: #fcf0d8;
+    color: #a58242;
+}
+
+.history-card.fun .emotion-label {
+    background: #e5f0e2;
+    color: #658c69;
+}
+
+.history-card.sad .emotion-label {
+    background: #ece7f7;
+    color: #8076ad;
+}
+
+.history-card.angry .emotion-label {
+    background: #f8e1e5;
+    color: #b66d78;
+}
+
+.history-top time {
+    flex-shrink: 0;
+}
+
+.history-title {
+    margin: 10px 0 6px;
+    padding-right: 100px;
+    color: #403638;
+    font-size: 18px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.history-description {
+    margin: 0 0 10px;
+    padding-right: 100px;
+    color: #887579;
+    font-size: 14px;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.history-footer {
+    margin-top: auto;
+    padding-right: 110px;
+    text-align: left;
+}
+
+.detail-button {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #a95568;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.detail-button:hover {
+    color: #7d4c59;
+    text-decoration: underline;
+}
+
+.history-goat {
+    position: absolute;
+    right: -4px;
+    bottom: -10px;
+    width: 105px;
+    height: auto;
+    pointer-events: none;
+    transform-origin: center bottom;
+}
+
+.history-card.joy:hover {
+    background-color: rgba(255, 248, 231, 0.78);
+}
+
+.history-card.fun:hover {
+    background-color: rgba(241, 248, 235, 0.78);
+}
+
+.history-card.sad:hover {
+    background-color: rgba(246, 241, 252, 0.78);
+}
+
+.history-card.angry:hover {
+    background-color: rgba(255, 240, 242, 0.78);
+}
+
+.history-card:hover .history-goat {
+    animation: goatCardFun 0.56s ease-in-out infinite;
+}
+
+.history-card.joy:hover .history-goat {
+    animation: goatCardJoy 0.48s ease-in-out infinite;
+}
+
+.history-card.sad:hover .history-goat {
+    animation: goatCardSad 0.72s ease-in-out infinite;
+}
+
+.history-card.angry:hover .history-goat {
+    animation: goatCardAngry 0.58s ease-in-out infinite;
+}
+
+.history-empty {
+    margin: 28px 0 0;
+    color: #887579;
+    font-size: 14px;
+    text-align: center;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+#pointgoat {
+    position: fixed;
+    right: 12px;
+    bottom: 76px;
+    z-index: 90;
+    width: clamp(100px, 12vw, 190px);
+    min-width: 0;
+}
+
+#pointgoat img {
+    display: block;
+    width: 100%;
+}
+
+#userpoint {
+    position: absolute;
+    top: 19%;
+    left: 27%;
+    width: 31%;
+    color: #5a4035;
+    font-family: "Segoe Print", "Comic Sans MS", cursive;
+    font-size: clamp(14px, 1.4vw, 23px);
+    font-weight: bold;
+    text-align: center;
+    transform: rotate(-3deg);
+}
+
+.bottommenu {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    z-index: 100;
+    display: grid;
+    width: 100%;
+    height: 75px;
+    grid-template-columns: repeat(4, 70px);
+    column-gap: 90px;
+    align-items: center;
+    justify-content: center;
+    border-top: 1px solid #aaa;
+    background-color: #f7caca;
+}
+
+.bottommenu a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.bottommenu img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    transition: transform 0.2s;
+}
+
+.bottommenu a:hover img {
+    transform: scale(1.15);
+}
+
+.bottommenu span {
+    margin-top: -2px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+@keyframes goatCardFun {
+    0%, 100% {
+        transform: translateY(0) rotate(0deg);
+    }
+
+    50% {
+        transform: translateY(-4px) rotate(-3deg) scale(1.03);
+    }
+}
+
+@keyframes goatCardJoy {
+    0%, 100% {
+        transform: translateY(0) scale(1, 1);
+    }
+
+    45% {
+        transform: translateY(-7px) scale(1.04, 1.04);
+    }
+
+    75% {
+        transform: translateY(1px) scale(1.02, 0.97);
+    }
+}
+
+@keyframes goatCardSad {
+    0%, 100% {
+        transform: translateY(0) rotate(0deg);
+    }
+
+    35% {
+        transform: translateY(1px) rotate(-2.2deg);
+    }
+
+    70% {
+        transform: translateY(1px) rotate(2.2deg);
+    }
+}
+
+@keyframes goatCardAngry {
+    0%, 100% {
+        transform: translate(0, 0) scale(1.01);
+    }
+
+    30% {
+        transform: translate(-0.8px, -1px) rotate(-0.8deg) scale(1.03);
+    }
+
+    65% {
+        transform: translate(0.8px, -1px) rotate(0.8deg) scale(1.025);
+    }
+}
+
+@media (max-width: 650px) {
+    #ai-history-page {
+        width: calc(100% - 32px);
+        margin-top: 22px;
+        padding-bottom: 140px;
+    }
+
+    .history-controls {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .emotion-filter {
+        width: 100%;
+        flex-basis: auto;
+    }
+
+    .emotion-filter select {
+        width: 100%;
+    }
+
+    .history-card {
+        padding: 16px 18px;
+    }
+
+    .history-title,
+    .history-description,
+    .history-footer {
+        padding-right: 96px;
+    }
+
+    .history-title {
+        font-size: 16px;
+    }
+
+    .history-goat {
+        right: 6px;
+        width: 90px;
+    }
+
+    #pointgoat {
+        right: 8px;
+        bottom: 76px;
+        width: 100px;
+    }
+
+    #userpoint {
+        font-size: 14px;
+    }
+
+    .bottommenu {
+        height: 70px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        column-gap: 0;
+        justify-content: stretch;
+    }
+
+    .bottommenu a {
+        padding: 0 7px;
+    }
+
+    .bottommenu img {
+        width: 31px;
+        height: 31px;
+    }
+
+    .bottommenu span {
+        font-size: 11px;
+    }
+}
+
+@media (max-width: 850px) {
+    #ai-history-page {
+        width: calc(100% - 32px);
+    }
+
+    .month-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .history-card {
+        min-height: 170px;
+    }
+
+    .history-goat {
+        width: 90px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .history-card:hover .history-goat {
+        animation: none;
+    }
+}
