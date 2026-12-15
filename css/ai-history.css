@@ -23,13 +23,6 @@ body {
     border-bottom: 0;
 }
 
-.site-logo {
-    color: #a96f82;
-    font-family: "Yu Gothic", "Meiryo", sans-serif;
-    font-size: 21px;
-    font-weight: 400;
-}
-
 #ai-history-page {
     width: min(1100px, calc(100% - 40px));
     margin: 40px auto;
@@ -573,10 +566,6 @@ body {
 @media (max-width: 650px) {
     body {
         padding-bottom: 90px;
-    }
-
-    .site-logo {
-        font-size: 19px;
     }
 
     #ai-history-page {
