@@ -1,0 +1,259 @@
+body {
+    min-height: 100vh;
+    margin: 0;
+    padding-bottom: 90px;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+    color: #806675;
+    background:
+        radial-gradient(circle at 15% 20%, #fce1ed, transparent 35%),
+        radial-gradient(circle at 85% 70%, #eadcff, transparent 35%),
+        #fff7fa;
+}
+
+
+/* チャット履歴 */
+
+.history-page {
+    width: 90%;
+    max-width: 850px;
+    margin: 55px auto;
+}
+
+
+/* ページタイトル */
+
+.history-heading {
+    text-align: center;
+    margin-bottom: 35px;
+}
+
+.history-subtitle {
+    color: #bd8ba3;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 4px;
+    margin-bottom: 12px;
+}
+
+.history-heading h1 {
+    font-size: 28px;
+    color: #936c80;
+    margin-bottom: 12px;
+}
+
+.history-heading > p:last-child {
+    font-size: 14px;
+    color: #aa91a0;
+}
+
+
+/* 履歴一覧 */
+
+.history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+
+/* 履歴カード */
+
+.history-card {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 22px;
+    border: 1px solid rgba(220, 180, 200, 0.65);
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 5px 15px rgba(190, 145, 165, 0.12);
+    text-decoration: none;
+    color: inherit;
+    transition: 0.25s;
+}
+
+.history-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 9px 20px rgba(190, 145, 165, 0.2);
+    background: rgba(255, 255, 255, 0.9);
+}
+
+
+/* アイコン */
+
+.history-icon {
+    flex-shrink: 0;
+    width: 58px;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffe6ef, #eee0ff);
+    color: #c17f9d;
+    font-size: 28px;
+}
+
+
+/* カード内の情報 */
+
+.history-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.history-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.history-card-top h2 {
+    margin: 0;
+    font-size: 16px;
+    color: #765967;
+}
+
+.history-status {
+    flex-shrink: 0;
+    padding: 5px 12px;
+    border-radius: 20px;
+    background: #f7e5ed;
+    color: #b47d95;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.history-message {
+    margin: 12px 0;
+    color: #a18c98;
+    font-size: 13px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.history-info {
+    display: flex;
+    justify-content: space-between;
+    color: #b69ca9;
+    font-size: 11px;
+}
+
+
+/* 右矢印 */
+
+.history-arrow {
+    flex-shrink: 0;
+    color: #c28ca6;
+    font-size: 28px;
+}
+
+
+/* 下部ナビゲーション */
+
+.bottommenu {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 75px;
+    background-color: #f7caca;
+    border-top: 1px solid #e5baba;
+    display: grid;
+    grid-template-columns: repeat(4, 70px);
+    column-gap: 90px;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+}
+
+.bottommenu a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    color: inherit;
+    text-decoration: none;
+}
+
+.bottommenu img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    transition: transform 0.2s;
+}
+
+.bottommenu a:hover img {
+    transform: scale(1.15);
+}
+
+.bottommenu span {
+    margin-top: -2px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+
+/* スマートフォン */
+
+@media (max-width: 650px) {
+
+    .history-page {
+        width: 92%;
+        margin: 35px auto;
+    }
+
+    .history-heading h1 {
+        font-size: 23px;
+    }
+
+    .history-card {
+        gap: 12px;
+        padding: 16px 12px;
+    }
+
+    .history-icon {
+        width: 45px;
+        height: 45px;
+        font-size: 23px;
+    }
+
+    .history-card-top h2 {
+        font-size: 13px;
+    }
+
+    .history-message {
+        font-size: 11px;
+    }
+
+    .history-status {
+        padding: 4px 8px;
+        font-size: 10px;
+    }
+
+    .bottommenu {
+        height: 70px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        column-gap: 0;
+        justify-content: stretch;
+    }
+
+    .bottommenu a {
+        padding: 0 7px;
+    }
+
+    .bottommenu img {
+        width: 31px;
+        height: 31px;
+    }
+
+    .bottommenu span {
+        font-size: 11px;
+    }
+}
