@@ -249,3 +249,87 @@ def test_chat_without_token_returns_401(client):
     """未ログイン時はチャットAPIが HTTP 401 になること"""
     assert client.get("/api/chats").status_code == 401
     assert client.post("/api/chats", json={"matching_id": 1}).status_code == 401
+
+
+def test_chat_extension_request_approve_and_decline(client, test_session_factory):
+    """延長申請（出品側）→延長同意（購入者側：ポイント消費＆時間加算）および辞退フローの検証"""
+    users, matching_id = _setup_matching_users(client, test_session_factory)
+
+    chat_res = client.post(
+        "/api/chats",
+        headers=users["buyer"]["headers"],
+        json={"matching_id": matching_id},
+    )
+    assert chat_res.status_code == 201
+    chat_data = chat_res.json()
+    chat_code = chat_data["chat_code"]
+    assert chat_data["desired_duration"] == 20
+    assert chat_data["point"] == 100
+
+    # 購入者側から延長申請はできない（403）
+    assert client.post(
+        f"/api/chats/{chat_code}/extension/request",
+        headers=users["buyer"]["headers"],
+        json={"extend_minutes": 10},
+    ).status_code == 403
+
+    # 出品側から10分延長を申請（100pt / 20分 = 5pt/分 → 10分 = 50pt）
+    req_res = client.post(
+        f"/api/chats/{chat_code}/extension/request",
+        headers=users["seller"]["headers"],
+        json={"extend_minutes": 10},
+    )
+    assert req_res.status_code == 200
+    req_body = req_res.json()
+    assert req_body["status"] == "pending"
+    assert req_body["extend_minutes"] == 10
+    assert req_body["unit_point_per_min"] == 5
+    assert req_body["extension_point"] == 50
+
+    # 購入者側から保留中の申請を取得できること
+    status_res = client.get(
+        f"/api/chats/{chat_code}/extension",
+        headers=users["buyer"]["headers"],
+    )
+    assert status_res.status_code == 200
+    assert status_res.json()["status"] == "pending"
+    assert status_res.json()["extension_point"] == 50
+
+    # 出品者側自身は同意できない（403）
+    assert client.post(
+        f"/api/chats/{chat_code}/extension/respond",
+        headers=users["seller"]["headers"],
+        json={"approve": True},
+    ).status_code == 403
+
+    # 購入者が同意（残高 400pt -> 350pt、時間 20分 -> 30分）
+    approve_res = client.post(
+        f"/api/chats/{chat_code}/extension/respond",
+        headers=users["buyer"]["headers"],
+        json={"approve": True},
+    )
+    assert approve_res.status_code == 200
+    approved = approve_res.json()
+    assert approved["status"] == "approved"
+    assert approved["total_duration_after"] == 30
+    assert approved["buyer_balance_after"] == 350
+
+    # 出品者の残高にも +50pt（計 150pt）加算されていること
+    seller_bal = client.get("/api/points/balance", headers=users["seller"]["headers"]).json()["balance"]
+    assert seller_bal == 150
+
+    # 再度申請して今度は辞退するフロー
+    assert client.post(
+        f"/api/chats/{chat_code}/extension/request",
+        headers=users["seller"]["headers"],
+        json={"extend_minutes": 5},
+    ).status_code == 200
+
+    decline_res = client.post(
+        f"/api/chats/{chat_code}/extension/respond",
+        headers=users["buyer"]["headers"],
+        json={"approve": False},
+    )
+    assert decline_res.status_code == 200
+    assert decline_res.json()["status"] == "declined"
+    assert decline_res.json()["buyer_balance_after"] == 350

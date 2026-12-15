@@ -1,83 +1,116 @@
-$(document).ready(function(){
+$(document).ready(async function () {
+    const api = window.KokoroApi || null;
+    const urlParams = new URLSearchParams(window.location.search);
+    let matchingId = Number(urlParams.get('matching_id')) || null;
+    let selectedRating = 0;
 
-    // AIまとめの文章
-    const summary =
+    const DEFAULT_SUMMARY =
         '・相談内容を最後まで丁寧に聞いていました\n' +
         '・相手の気持ちに共感する言葉が多く見られました\n' +
         '・落ち着いた雰囲気で会話を進めていました\n' +
         '・相手が安心して話せる対応ができていました';
 
-    // 表示する文字の位置
-    let count = 0;
-    // AIまとめを少しずつ表示
-    const timer = setInterval(function(){
-        // 1文字ずつ追加
-        $('#summarytext').text(
-            $('#summarytext').text() + summary.charAt(count)
-        );count++;
-        // 全部表示したら終了
-        if(count >= summary.length){
-            clearInterval(timer);
-        }
-    },20);
+    let typingTimer = null;
 
+    function typeSummary(text) {
+        if (typingTimer) {
+            clearInterval(typingTimer);
+            typingTimer = null;
+        }
+        $('#summarytext').text('');
+        let count = 0;
+        typingTimer = setInterval(function () {
+            $('#summarytext').text($('#summarytext').text() + text.charAt(count));
+            count++;
+            if (count >= text.length) {
+                clearInterval(typingTimer);
+                typingTimer = null;
+            }
+        }, 20);
+    }
+
+    // ポイント追加購入リンク
+    $('#pointbuy').css('cursor', 'pointer').on('click', function () {
+        window.location.href = 'point.html';
+    });
+
+    // ログイン中の同期：所持ポイント・マッチング解決・AIまとめ生成
+    let summaryText = DEFAULT_SUMMARY;
+    if (api && api.isLoggedIn()) {
+        api.syncUserPoints();
+
+        if (!matchingId) {
+            try {
+                const matchings = await api.request('/api/purchases/matchings');
+                if (Array.isArray(matchings) && matchings.length > 0) {
+                    matchingId = matchings[0].matching_id;
+                }
+            } catch (_err) {
+                // 取得失敗時はデモまとめへフォールバック
+            }
+        }
+
+        if (matchingId) {
+            $('#summarytext').text('AIが今回の会話をまとめています...');
+            try {
+                const analysis = await api.request(`/api/ai/matchings/${matchingId}/analyze`, {
+                    method: 'POST',
+                });
+                if (analysis) {
+                    sessionStorage.setItem('latest_ai_analysis', JSON.stringify(analysis));
+                    if (Array.isArray(analysis.summary_points) && analysis.summary_points.length > 0) {
+                        summaryText = analysis.summary_points.map(function (line) {
+                            return line.startsWith('・') ? line : '・' + line;
+                        }).join('\n');
+                    }
+                }
+            } catch (_aiErr) {
+                // AI分析API利用不可・制限時はデフォルトまとめを使用
+            }
+        }
+    }
+
+    typeSummary(summaryText);
 
     // 星をクリックした時
-    $('.star').click(function(){
-
-        // クリックした星の番号
+    $('.star').click(function () {
         let starNumber = $(this).index();
-        // 全部の星を元に戻す
+        selectedRating = starNumber + 1;
+
         $('.star').text('☆');
         $('.star').removeClass('active');
 
-        // 選択した星まで変更
-        $('.star').each(function(index){
-
-            if(index <= starNumber){
-                // 星を塗りつぶす
+        $('.star').each(function (index) {
+            if (index <= starNumber) {
                 $(this).text('★');
-                // 色を付ける
                 $(this).addClass('active');
             }
         });
 
-        // 選択した評価を表示
-        $('#ratingtext').text((starNumber + 1) + ' / 5');
+        $('#ratingtext').text(selectedRating + ' / 5');
     });
-
 
     // チップを選択した時
-    $('.tipbutton').click(function(){
-        // 全部の選択を解除
+    $('.tipbutton').click(function () {
         $('.tipbutton').removeClass('active');
-        // クリックしたボタンを選択
         $(this).addClass('active');
-        // data-pointからポイントを取得
         let point = $(this).attr('data-point');
-        // 選択したポイントを表示
         $('#point').text(point);
     });
-
-
-    // 送信ボタン
-    // $('#sendbutton').click(function(){
-    //     // 次のレビュー画面へ移動
-    //     window.location.href = 'review2.html';
-    // });
 
     let pointAfterSending = 0;
 
     // 「送信」を押したとき
-    $('#sendbutton').click(function(){
+    $('#sendbutton').click(function () {
+        if (api && api.isLoggedIn() && matchingId && selectedRating === 0) {
+            alert('星評価（1〜5）を選択してください。');
+            return;
+        }
 
-        // 選択中のチップ
-        const tipPoint = Number($('#point').text());
-
-        // 現在の所持ポイント
+        const tipPoint = Number($('#point').text()) || 0;
         const currentPoint = Number(
             $('#userpoint').text().replace(/[^0-9]/g, '')
-        );
+        ) || 0;
 
         pointAfterSending = currentPoint - tipPoint;
 
@@ -85,8 +118,7 @@ $(document).ready(function(){
         $('#sendBeforePoint').text(currentPoint + 'pt');
         $('#sendAfterPoint').text(pointAfterSending + 'pt');
 
-        // ポイントが足りるか確認
-        if(pointAfterSending < 0){
+        if (pointAfterSending < 0) {
             $('#sendAfterPoint').text('不足');
             $('#sendConfirmMessage').text(
                 'ポイントが不足しています。チップを変更してください。'
@@ -103,37 +135,59 @@ $(document).ready(function(){
     });
 
     // キャンセル
-    $('#sendCancelButton, #sendconfirmclose').click(function(){
+    $('#sendCancelButton, #sendconfirmclose').click(function () {
         $('#sendconfirmmodal').hide();
     });
 
     // モーダルの黒い背景を押したとき
-    $('#sendconfirmmodal').click(function(event){
-        if(event.target === this){
+    $('#sendconfirmmodal').click(function (event) {
+        if (event.target === this) {
             $('#sendconfirmmodal').hide();
         }
     });
 
     // 送信を確定
-    $('#sendConfirmButton').click(function(){
-
-        if(pointAfterSending < 0){
+    $('#sendConfirmButton').click(async function () {
+        if (pointAfterSending < 0) {
             return;
         }
 
-        $('#userpoint').text(pointAfterSending + 'pt');
+        const tipPoint = Number($('#point').text()) || 0;
+        const comment = ($('#comment').val() || '').trim();
 
+        if (api && api.isLoggedIn() && matchingId) {
+            const $btn = $(this);
+            $btn.prop('disabled', true).text('送信中...');
+            try {
+                await api.request('/api/reviews', {
+                    method: 'POST',
+                    body: {
+                        matching_id: matchingId,
+                        rating: selectedRating || 5,
+                        comment: comment || null,
+                        tip_amount: tipPoint,
+                    },
+                });
+                await api.syncUserPoints();
+                window.location.href = `review2.html?matching_id=${encodeURIComponent(matchingId)}`;
+                return;
+            } catch (err) {
+                // 既にレビュー済み（409）の場合は結果画面へ進める
+                if (err && err.status === 409) {
+                    window.location.href = `review2.html?matching_id=${encodeURIComponent(matchingId)}`;
+                    return;
+                }
+                alert(err.message || 'レビューの送信に失敗しました。');
+                $btn.prop('disabled', false).text('送信を確定する');
+                return;
+            }
+        }
+
+        $('#userpoint').text(pointAfterSending + 'pt');
         window.location.href = 'review2.html';
     });
 
-        $("#closebutton").click(function(){
-            window.location.href = 'index.html';
-        });
+    $('#closebutton').click(function () {
+        window.location.href = 'index.html';
     });
-
-    // charAt(count) -> pega uma letra da frase.
-    // setInterval() -> repete ate terminar o texto.
-    // $(this).index() -> descobre qual estrela foi clicada.
-    // .each() -> passa por cada estrela.
-    // .attr('data-point') -> pega o valor de ponto do botao.
-    // .addClass() / .removeClass() -> muda o visual da opcao selecionada.
+});

@@ -35,6 +35,8 @@ class ChatRoomResponse(BaseModel):
     seller_nickname: str
     buyer_code: str
     buyer_nickname: str
+    desired_duration: int = 15
+    point: int = 0
     matching_status: int
     user_role: str  # "seller" または "buyer"
     created_at: datetime
@@ -111,3 +113,37 @@ class MessageResponse(BaseModel):
             ]
         }
     )
+
+
+class ChatExtensionRequestInput(BaseModel):
+    """チャット・通話の延長申請API（POST /api/chats/{chat_code}/extension/request）のリクエストスキーマ"""
+
+    extend_minutes: int = Field(
+        ...,
+        ge=1,
+        le=60,
+        description="延長したい時間（1〜60分）",
+    )
+
+
+class ChatExtensionRespondInput(BaseModel):
+    """チャット・通話の延長同意/辞退API（POST /api/chats/{chat_code}/extension/respond）のリクエストスキーマ"""
+
+    approve: bool = Field(
+        ...,
+        description="延長に同意する場合は True、辞退する場合は False",
+    )
+
+
+class ChatExtensionResponse(BaseModel):
+    """チャット・通話の延長申請・状態・応答レスポンススキーマ"""
+
+    chat_code: str
+    status: str  # "none" | "pending" | "approved" | "declined"
+    extend_minutes: int = 0
+    extension_point: int = 0
+    unit_point_per_min: int = 0
+    total_duration_after: int | None = None
+    buyer_balance_after: int | None = None
+    requested_by: str | None = None
+    requested_at: datetime | None = None

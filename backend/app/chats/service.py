@@ -9,15 +9,23 @@
 
 import secrets
 import string
+from datetime import datetime, timezone
+from threading import Lock
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.chats.models import Chat, Message
 from app.notifications.service import add_notification_record
+from app.points.models import PointHistory
+from app.points.service import InsufficientPointsError, get_user_point_balance
 from app.post.models import EmotionLetter
 from app.purchases.models import LetterPurchase, Matching
 from app.users.models import Profile, User
+
+# チャットルームごとの保留中延長申請（DBテーブル追加なしで管理）
+_pending_extensions: dict[str, dict] = {}
+_extension_lock = Lock()
 
 
 def generate_chat_code() -> str:
@@ -265,6 +273,218 @@ def send_chat_message(
 
         return msg, current_user, profile
 
+    except Exception:
+        db.rollback()
+        raise
+
+
+def calculate_extension_point(
+    letter_point: int,
+    desired_duration: int,
+    extend_minutes: int,
+) -> tuple[int, int]:
+    """
+    レターのポイント単価（1分あたりポイント）と延長消費ポイントを計算する。
+    """
+    base_duration = max(1, int(desired_duration or 1))
+    unit_per_min = max(1, round(int(letter_point or 0) / base_duration))
+    return unit_per_min, unit_per_min * int(extend_minutes)
+
+
+def request_chat_extension(
+    db: Session,
+    chat_code: str,
+    current_user: User,
+    extend_minutes: int,
+) -> dict | None:
+    """
+    出品側（seller）から延長時間を指定して延長申請を作成する。
+    """
+    room = get_chat_room_by_code(db=db, chat_code=chat_code, current_user=current_user)
+    if room is None:
+        return None
+
+    chat, matching, letter, seller, _, buyer, _ = room
+    if current_user.user_id != matching.seller_id:
+        raise PermissionError("延長時間の指定は出品側のみ実行できます")
+
+    if matching.status not in (1, 2, 3):
+        raise ChatClosedError("完了またはキャンセルされた取引は延長できません")
+
+    unit_per_min, extension_point = calculate_extension_point(
+        letter_point=letter.point,
+        desired_duration=letter.desired_duration,
+        extend_minutes=extend_minutes,
+    )
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    pending = {
+        "chat_code": chat.chat_code,
+        "status": "pending",
+        "extend_minutes": extend_minutes,
+        "extension_point": extension_point,
+        "unit_point_per_min": unit_per_min,
+        "total_duration_after": letter.desired_duration + extend_minutes,
+        "buyer_balance_after": None,
+        "requested_by": seller.user_code,
+        "requested_at": now,
+    }
+    with _extension_lock:
+        _pending_extensions[chat.chat_code] = pending
+
+    add_notification_record(
+        db=db,
+        user_id=buyer.user_id,
+        notification_type=2,
+        title="延長申請が届きました",
+        message=f"{extend_minutes}分（{extension_point}pt）の延長申請があります。チャット画面で確認してください。",
+    )
+    db.commit()
+    return dict(pending)
+
+
+def get_pending_chat_extension(
+    db: Session,
+    chat_code: str,
+    current_user: User,
+) -> dict | None:
+    """現在保留中の延長申請を取得する（未申請時は status='none'）。"""
+    room = get_chat_room_by_code(db=db, chat_code=chat_code, current_user=current_user)
+    if room is None:
+        return None
+
+    _, _, letter, _, _, _, _ = room
+    unit_per_min, _ = calculate_extension_point(
+        letter_point=letter.point,
+        desired_duration=letter.desired_duration,
+        extend_minutes=1,
+    )
+    with _extension_lock:
+        pending = _pending_extensions.get(chat_code)
+        if pending is not None:
+            return dict(pending)
+
+    return {
+        "chat_code": chat_code,
+        "status": "none",
+        "extend_minutes": 0,
+        "extension_point": 0,
+        "unit_point_per_min": unit_per_min,
+        "total_duration_after": letter.desired_duration,
+        "buyer_balance_after": None,
+        "requested_by": None,
+        "requested_at": None,
+    }
+
+
+def respond_chat_extension(
+    db: Session,
+    chat_code: str,
+    current_user: User,
+    approve: bool,
+) -> dict | None:
+    """
+    チャット相手（購入者側 buyer）が延長申請に同意または辞退する。
+    同意時はポイント消費＆出品者への加算、およびレターの希望時間加算をDBへ確定する。
+    """
+    room = get_chat_room_by_code(db=db, chat_code=chat_code, current_user=current_user)
+    if room is None:
+        return None
+
+    chat, matching, letter, seller, _, buyer, _ = room
+    if current_user.user_id != matching.buyer_id:
+        raise PermissionError("延長への同意・辞退はチャット相手（購入者側）のみ実行できます")
+
+    if matching.status not in (1, 2, 3):
+        raise ChatClosedError("完了またはキャンセルされた取引は延長できません")
+
+    with _extension_lock:
+        pending = _pending_extensions.get(chat.chat_code)
+
+    if pending is None:
+        raise ValueError("現在承認待ちの延長申請はありません")
+
+    extend_minutes = int(pending["extend_minutes"])
+    extension_point = int(pending["extension_point"])
+    unit_per_min = int(pending["unit_point_per_min"])
+
+    if not approve:
+        with _extension_lock:
+            _pending_extensions.pop(chat.chat_code, None)
+        add_notification_record(
+            db=db,
+            user_id=seller.user_id,
+            notification_type=2,
+            title="延長申請が辞退されました",
+            message="延長は行われず、セッションを終了します。",
+        )
+        db.commit()
+        return {
+            "chat_code": chat.chat_code,
+            "status": "declined",
+            "extend_minutes": extend_minutes,
+            "extension_point": extension_point,
+            "unit_point_per_min": unit_per_min,
+            "total_duration_after": letter.desired_duration,
+            "buyer_balance_after": get_user_point_balance(db=db, user_id=buyer.user_id),
+            "requested_by": pending["requested_by"],
+            "requested_at": pending["requested_at"],
+        }
+
+    try:
+        buyer_balance = get_user_point_balance(db=db, user_id=buyer.user_id)
+        if buyer_balance < extension_point:
+            raise InsufficientPointsError(
+                f"延長に必要なポイント（{extension_point}pt）が不足しています（現在残高: {buyer_balance}pt）"
+            )
+
+        buyer_user = db.get(User, buyer.user_id)
+        seller_user = db.get(User, seller.user_id)
+        target_letter = db.get(EmotionLetter, letter.letter_id)
+        if buyer_user is None or seller_user is None or target_letter is None:
+            raise ValueError("延長処理の対象データが見つかりません")
+
+        # 購入者からポイント減算・出品者へポイント加算
+        db.add(
+            PointHistory(
+                user_id=buyer_user.user_id,
+                point=-extension_point,
+                point_type=1,  # 1: レター購入（延長分）
+            )
+        )
+        db.add(
+            PointHistory(
+                user_id=seller_user.user_id,
+                point=extension_point,
+                point_type=2,  # 2: レター売上（延長分）
+            )
+        )
+        buyer_user.user_point = int(buyer_user.user_point or 0) - extension_point
+        seller_user.user_point = int(seller_user.user_point or 0) + extension_point
+        target_letter.desired_duration = int(target_letter.desired_duration or 0) + extend_minutes
+
+        add_notification_record(
+            db=db,
+            user_id=seller_user.user_id,
+            notification_type=2,
+            title="延長が承認されました",
+            message=f"{extend_minutes}分（+{extension_point}pt）の延長が成立しました。",
+        )
+        db.commit()
+
+        with _extension_lock:
+            _pending_extensions.pop(chat.chat_code, None)
+
+        return {
+            "chat_code": chat.chat_code,
+            "status": "approved",
+            "extend_minutes": extend_minutes,
+            "extension_point": extension_point,
+            "unit_point_per_min": unit_per_min,
+            "total_duration_after": target_letter.desired_duration,
+            "buyer_balance_after": buyer_user.user_point,
+            "requested_by": pending["requested_by"],
+            "requested_at": pending["requested_at"],
+        }
     except Exception:
         db.rollback()
         raise

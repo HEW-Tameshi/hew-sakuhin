@@ -25,6 +25,9 @@ from sqlalchemy.orm import Session
 
 from app.chats.schemas import (
     ChatCreateRequest,
+    ChatExtensionRequestInput,
+    ChatExtensionRespondInput,
+    ChatExtensionResponse,
     ChatRoomResponse,
     MessageCreateRequest,
     MessageResponse,
@@ -33,14 +36,18 @@ from app.chats.service import (
     ChatClosedError,
     get_chat_room_by_code,
     get_or_create_chat_room,
+    get_pending_chat_extension,
     list_chat_messages,
     list_user_chats,
+    request_chat_extension,
+    respond_chat_extension,
     send_chat_message,
 )
 from app.chats.ws_manager import chat_ws_manager
 from app.core.auth import authenticate_jwt_token, get_current_user
 from app.core.database import get_db
 from app.penalties.service import ensure_user_not_feature_restricted
+from app.points.service import InsufficientPointsError
 from app.users.models import User
 
 router = APIRouter(
@@ -72,6 +79,8 @@ def _to_chat_room_response(row: tuple, current_user: User) -> ChatRoomResponse:
         seller_nickname=seller_profile.nickname,
         buyer_code=buyer.user_code,
         buyer_nickname=buyer_profile.nickname,
+        desired_duration=letter.desired_duration,
+        point=letter.point,
         matching_status=matching.status,
         user_role=user_role,
         created_at=chat.created_at,
@@ -286,6 +295,125 @@ async def create_message(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
+
+
+@router.get(
+    "/{chat_code}/extension",
+    response_model=ChatExtensionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="チャット・通話の保留中延長申請取得API",
+)
+def get_chat_extension_status(
+    chat_code: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """指定チャットルームで保留中の延長申請状態を取得する。"""
+    try:
+        data = get_pending_chat_extension(
+            db=db,
+            chat_code=chat_code,
+            current_user=current_user,
+        )
+        if data is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="指定されたチャットルームが見つかりません",
+            )
+        return ChatExtensionResponse(**data)
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+
+@router.post(
+    "/{chat_code}/extension/request",
+    response_model=ChatExtensionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="チャット・通話延長申請API（出品側専用）",
+)
+async def create_chat_extension_request(
+    chat_code: str,
+    request: ChatExtensionRequestInput,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """出品側から延長時間を指定して消費ポイントを算出し、チャット相手へ延長申請を送る。"""
+    try:
+        data = request_chat_extension(
+            db=db,
+            chat_code=chat_code,
+            current_user=current_user,
+            extend_minutes=request.extend_minutes,
+        )
+        if data is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="指定されたチャットルームが見つかりません",
+            )
+
+        await chat_ws_manager.broadcast_message(
+            chat_code=chat_code,
+            payload={
+                "type": "extension_requested",
+                "chat_code": chat_code,
+                "extend_minutes": data["extend_minutes"],
+                "extension_point": data["extension_point"],
+                "unit_point_per_min": data["unit_point_per_min"],
+                "requested_by": data["requested_by"],
+            },
+        )
+        return ChatExtensionResponse(**data)
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except ChatClosedError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post(
+    "/{chat_code}/extension/respond",
+    response_model=ChatExtensionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="チャット・通話延長同意/辞退API（購入者側専用）",
+)
+async def respond_to_chat_extension(
+    chat_code: str,
+    request: ChatExtensionRespondInput,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """チャット相手（購入者側）が延長申請に同意または辞退する。同意時はポイント消費＆延長反映を行う。"""
+    try:
+        data = respond_chat_extension(
+            db=db,
+            chat_code=chat_code,
+            current_user=current_user,
+            approve=request.approve,
+        )
+        if data is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="指定されたチャットルームが見つかりません",
+            )
+
+        event_type = "extension_approved" if request.approve else "extension_declined"
+        await chat_ws_manager.broadcast_message(
+            chat_code=chat_code,
+            payload={
+                "type": event_type,
+                "chat_code": chat_code,
+                "extend_minutes": data["extend_minutes"],
+                "extension_point": data["extension_point"],
+                "total_duration_after": data["total_duration_after"],
+                "buyer_balance_after": data["buyer_balance_after"],
+            },
+        )
+        return ChatExtensionResponse(**data)
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except (InsufficientPointsError, ValueError) as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except ChatClosedError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @router.websocket("/ws/{chat_code}")

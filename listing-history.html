@@ -235,7 +235,7 @@
         <img src="images/ai.png" alt="AI分析">
         <span>AI分析</span>
     </a>
-    <a href="#">
+    <a href="chat-room.html">
         <img src="images/chat.png" alt="チャット">
         <span>チャット</span>
     </a>
@@ -281,69 +281,8 @@
 
 </dialog>
 
-<script>
-const filterButtons = document.querySelectorAll('.filter-button');
-const cards = document.querySelectorAll('.letter-card');
-const emptyMessage = document.getElementById('empty-message');
-const dialog = document.getElementById('detail-dialog');
-
-// 出品件数とポイントの合計
-document.getElementById('listing-count').textContent = cards.length;
-
-const totalPoints = [...cards].reduce((sum, card) => {
-    return sum + Number(card.dataset.points);
-}, 0);
-
-document.getElementById('points-total').textContent = totalPoints;
-
-// 絞り込み
-filterButtons.forEach(button => {
-    button.addEventListener('click', () => {
-        filterButtons.forEach(item => item.classList.remove('active'));
-        button.classList.add('active');
-
-        let visibleCount = 0;
-
-        cards.forEach(card => {
-            const visible =
-                button.dataset.filter === 'all' ||
-                card.dataset.status === button.dataset.filter;
-
-            card.hidden = !visible;
-
-            if (visible) visibleCount++;
-        });
-
-        emptyMessage.hidden = visibleCount !== 0;
-    });
-});
-
-// お手紙を開く
-document.querySelectorAll('.detail-button').forEach(button => {
-    button.addEventListener('click', () => {
-        document.getElementById('dialog-name').textContent = button.dataset.name;
-        document.getElementById('dialog-date').textContent = button.dataset.date;
-        document.getElementById('dialog-points').textContent = button.dataset.points;
-        document.getElementById('dialog-status').textContent = button.dataset.status;
-        document.getElementById('dialog-description').textContent = button.dataset.description;
-
-        dialog.showModal();
-    });
-});
-
-// 閉じる
-document.getElementById('dialog-close').addEventListener('click', () => {
-    dialog.close();
-});
-
-document.getElementById('dialog-done').addEventListener('click', () => {
-    dialog.close();
-});
-
-dialog.addEventListener('click', event => {
-    if (event.target === dialog) dialog.close();
-});
-</script>
+<script src="js/api.js"></script>
+<script src="js/listing-history.js"></script>
 
 </body>
 </html>

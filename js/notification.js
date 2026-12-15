@@ -1,33 +1,26 @@
-
 document.addEventListener("DOMContentLoaded", () => {
+    const api = window.KokoroApi || null;
 
     /* 通知要素 */
-
     const notificationList = document.getElementById("notification-list");
-    const notificationCards = document.querySelectorAll(".notification-card");
-
     const notificationCount = document.getElementById("notification-count");
     const unreadCount = document.getElementById("unread-count");
 
     const tabs = document.querySelectorAll(".notification-tab");
     const readAllButton = document.getElementById("read-all");
-
     const emptyMessage = document.getElementById("notification-empty");
 
     /* ダイアログ要素 */
-
     const dialog = document.getElementById("notification-dialog");
     const dialogTitle = document.getElementById("dialog-title");
     const dialogDescription = document.getElementById("dialog-description");
     const dialogTime = document.getElementById("dialog-time");
-
     const dialogClose = document.getElementById("dialog-close");
     const dialogCloseButton = document.getElementById("dialog-close-button");
 
-
-    /* 通知データ */
-
-    const notificationData = [
+    /* 通知データ（未ログイン・未起動時のフォールバック用） */
+    let isBackendMode = false;
+    let notificationData = [
         {
             id: "1",
             title: "新しいお返事が届きました！",
@@ -48,30 +41,53 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     ];
 
-
-    /* 通知件数の更新 */
-
-    function updateCount() {
-
-        const cards = notificationList.querySelectorAll(".notification-card");
-
-        const unread = notificationList.querySelectorAll(
-            ".notification-card.unread"
-        );
-
-        notificationCount.textContent = cards.length;
-        unreadCount.textContent = unread.length;
-
-        emptyMessage.hidden = cards.length !== 0;
+    function escapeHtml(str) {
+        return String(str == null ? "" : str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
     }
 
+    function getCardStyleByType(notificationType) {
+        if (notificationType === 1 || notificationType === 2) {
+            return { typeKey: "letter", iconClass: "letter-icon", iconChar: "✉" };
+        }
+        if (notificationType === 3) {
+            return { typeKey: "point", iconClass: "point-icon", iconChar: "♡" };
+        }
+        return { typeKey: "system", iconClass: "system-icon", iconChar: "♡" };
+    }
+
+    function getActiveFilter() {
+        const activeTab = document.querySelector(".notification-tab.active");
+        return activeTab ? activeTab.dataset.filter : "all";
+    }
+
+    function getCards() {
+        return notificationList
+            ? [...notificationList.querySelectorAll(".notification-card")]
+            : [];
+    }
+
+    /* 通知件数の更新 */
+    function updateCount() {
+        const cards = getCards();
+        const unread = cards.filter(card => card.classList.contains("unread"));
+
+        if (notificationCount) notificationCount.textContent = cards.length;
+        if (unreadCount) unreadCount.textContent = unread.length;
+
+        const visibleCards = cards.filter(card => !card.hidden);
+        if (emptyMessage) {
+            emptyMessage.hidden = visibleCards.length !== 0;
+        }
+    }
 
     /* 通知の絞り込み */
-
     function filterNotifications(filter) {
-
-        notificationCards.forEach(card => {
-
+        getCards().forEach(card => {
             const isUnread = card.classList.contains("unread");
 
             if (filter === "all") {
@@ -81,143 +97,161 @@ document.addEventListener("DOMContentLoaded", () => {
             } else if (filter === "read") {
                 card.hidden = isUnread;
             }
-
         });
-
+        updateCount();
     }
 
-
-    /* タブの切り替え */
-
-    tabs.forEach(tab => {
-
-        tab.addEventListener("click", () => {
-
-            tabs.forEach(item => item.classList.remove("active"));
-
-            tab.classList.add("active");
-
-            filterNotifications(tab.dataset.filter);
-
-        });
-
-    });
-
-
     /* 既読にする */
-
     function markAsRead(card) {
-
         card.classList.remove("unread");
-
         const newLabel = card.querySelector(".notification-new");
-
         if (newLabel) {
             newLabel.remove();
         }
-
         updateCount();
-
     }
 
+    function renderBackendNotifications(items) {
+        isBackendMode = true;
+        notificationData = items.map(item => ({
+            id: item.notification_code,
+            title: item.title,
+            description: item.message,
+            time: api ? api.formatDateTime(item.created_at) : String(item.created_at || "")
+        }));
 
-    /* 通知をクリック */
+        if (!notificationList) return;
+        notificationList.innerHTML = items.map(item => {
+            const style = getCardStyleByType(item.notification_type);
+            const unreadClass = item.is_read ? "" : " unread";
+            const newBadge = item.is_read ? "" : '<span class="notification-new">NEW</span>';
+            const timeText = api ? api.formatDateTime(item.created_at) : "";
+            const categoryLabel = item.notification_type_label || "お知らせ";
 
-    notificationCards.forEach(card => {
+            return [
+                `<article class="notification-card${unreadClass}" data-id="${escapeHtml(item.notification_code)}" data-type="${style.typeKey}">`,
+                `    <div class="notification-card-icon ${style.iconClass}">${style.iconChar}</div>`,
+                '    <div class="notification-content">',
+                '        <div class="notification-card-top">',
+                `            <span class="notification-category">${escapeHtml(categoryLabel)}</span>`,
+                `            ${newBadge}`,
+                '        </div>',
+                `        <h3>${escapeHtml(item.title)}</h3>`,
+                `        <p>${escapeHtml(item.message)}</p>`,
+                `        <span class="notification-time">${escapeHtml(timeText)}</span>`,
+                '    </div>',
+                '    <button class="delete-notification" type="button" aria-label="通知を削除">×</button>',
+                '</article>'
+            ].join("\n");
+        }).join("\n");
 
-        card.addEventListener("click", event => {
+        filterNotifications(getActiveFilter());
+    }
 
-            if (event.target.closest(".delete-notification")) {
+    async function loadNotificationsFromApi() {
+        if (!api || !api.isLoggedIn()) return;
+        try {
+            const res = await api.request("/api/notifications");
+            if (res && Array.isArray(res.notifications)) {
+                renderBackendNotifications(res.notifications);
+            }
+        } catch (_err) {
+            // バックエンド未起動時は既存サンプルを維持
+        }
+    }
+
+    /* タブの切り替え */
+    tabs.forEach(tab => {
+        tab.addEventListener("click", () => {
+            tabs.forEach(item => item.classList.remove("active"));
+            tab.classList.add("active");
+            filterNotifications(tab.dataset.filter);
+        });
+    });
+
+    /* 通知クリック＆削除（イベント委譲で動的カードにも対応） */
+    if (notificationList) {
+        notificationList.addEventListener("click", async event => {
+            const deleteBtn = event.target.closest(".delete-notification");
+            if (deleteBtn) {
+                event.stopPropagation();
+                const card = deleteBtn.closest(".notification-card");
+                if (card) {
+                    card.remove();
+                    updateCount();
+                }
                 return;
             }
 
+            const card = event.target.closest(".notification-card");
+            if (!card) return;
+
             const id = card.dataset.id;
-
             const data = notificationData.find(item => item.id === id);
-
             if (!data) return;
 
             dialogTitle.textContent = data.title;
             dialogDescription.textContent = data.description;
             dialogTime.textContent = data.time;
 
+            const wasUnread = card.classList.contains("unread");
             markAsRead(card);
 
-            dialog.showModal();
-
-            const activeTab = document.querySelector(
-                ".notification-tab.active"
-            );
-
-            if (activeTab) {
-                filterNotifications(activeTab.dataset.filter);
+            if (isBackendMode && wasUnread && api && api.isLoggedIn()) {
+                try {
+                    await api.request(`/api/notifications/${encodeURIComponent(id)}/read`, {
+                        method: "PATCH"
+                    });
+                } catch (_err) {
+                    // 既読API失敗時も閲覧ダイアログは維持
+                }
             }
 
+            dialog.showModal();
+            filterNotifications(getActiveFilter());
         });
-
-    });
-
+    }
 
     /* すべて既読にする */
+    if (readAllButton) {
+        readAllButton.addEventListener("click", async () => {
+            if (isBackendMode && api && api.isLoggedIn()) {
+                try {
+                    await api.request("/api/notifications/read-all", {
+                        method: "PATCH"
+                    });
+                } catch (_err) {
+                    // エラー時もUI側を同期
+                }
+            }
 
-    readAllButton.addEventListener("click", () => {
+            getCards().forEach(card => {
+                markAsRead(card);
+            });
 
-        notificationCards.forEach(card => {
-            markAsRead(card);
+            tabs.forEach(tab => tab.classList.remove("active"));
+            const allTab = document.querySelector('.notification-tab[data-filter="all"]');
+            if (allTab) allTab.classList.add("active");
+            filterNotifications("all");
         });
-
-        filterNotifications("all");
-
-        tabs.forEach(tab => tab.classList.remove("active"));
-
-        document.querySelector(
-            '.notification-tab[data-filter="all"]'
-        ).classList.add("active");
-
-    });
-
-
-    /* 通知を削除 */
-
-    notificationCards.forEach(card => {
-
-        const deleteButton = card.querySelector(".delete-notification");
-
-        deleteButton.addEventListener("click", event => {
-
-            event.stopPropagation();
-
-            card.remove();
-
-            updateCount();
-
-        });
-
-    });
-
+    }
 
     /* ダイアログを閉じる */
-
-    dialogClose.addEventListener("click", () => {
-        dialog.close();
-    });
-
-    dialogCloseButton.addEventListener("click", () => {
-        dialog.close();
-    });
-
-    dialog.addEventListener("click", event => {
-
-        if (event.target === dialog) {
-            dialog.close();
-        }
-
-    });
-
+    if (dialogClose) {
+        dialogClose.addEventListener("click", () => dialog.close());
+    }
+    if (dialogCloseButton) {
+        dialogCloseButton.addEventListener("click", () => dialog.close());
+    }
+    if (dialog) {
+        dialog.addEventListener("click", event => {
+            if (event.target === dialog) {
+                dialog.close();
+            }
+        });
+    }
 
     /* 初期表示 */
-
     updateCount();
-
+    loadNotificationsFromApi();
 });
-

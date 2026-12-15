@@ -166,8 +166,17 @@ $(document).ready(function () {
         $('#home-express').prop('hidden', express !== 'yes');
     });
 
+    const api = window.KokoroApi || null;
+    if (api) {
+        api.syncUserPoints();
+    }
+
+    $('#point-note').css('cursor', 'pointer').on('click', function () {
+        location.href = 'point.html';
+    });
+
     // 出品データの送信
-    $('#post-button').on('click', function (event) {
+    $('#post-button').on('click', async function (event) {
         event.preventDefault();
 
         let title = $('#post-title').val();
@@ -191,8 +200,8 @@ $(document).ready(function () {
             alert('希望時間は1から60の整数で入力してください。');
         } else if (point === '') {
             alert('ポイントを入力してください。');
-        } else if (!Number.isInteger(pointNumber) || pointNumber < 0 || pointNumber > 9999) {
-            alert('ポイントは0から9999の整数で入力してください。');
+        } else if (!Number.isInteger(pointNumber) || pointNumber < 1 || pointNumber > 9999) {
+            alert('ポイントは1から9999の整数で入力してください。');
         } else if (call === undefined) {
             alert('通話の有無を選択してください。');
         } else if (express === undefined) {
@@ -204,26 +213,35 @@ $(document).ready(function () {
         } else if (agreement === false) {
             alert('注意事項に同意してください。');
         } else {
-            $.ajax({
-                url: '/post',
-                type: 'POST',
-                data: {
-                    title: title,
-                    content: text,
-                    category: category,
-                    time: time,
-                    point: point,
-                    emotion: selectedEmotion,
-                    call: call,
-                    express: express
-                },
-                success: function (response) {
-                    alert(response);
-                },
-                error: function () {
-                    alert('通信エラーが発生しました。');
-                }
-            });
+            if (!api || !api.isLoggedIn()) {
+                alert('出品するにはログインが必要です。ログイン画面へ移動します。');
+                location.href = 'login.html';
+                return;
+            }
+
+            const $btn = $('#post-button');
+            $btn.prop('disabled', true).text('出品中...');
+            try {
+                await api.request('/api/posts', {
+                    method: 'POST',
+                    body: {
+                        title: title.trim(),
+                        content: text.trim(),
+                        category: category,
+                        time: timeNumber,
+                        point: pointNumber,
+                        emotion: selectedEmotion,
+                        call: call,
+                        express: express
+                    }
+                });
+                alert('出品が完了しました！');
+                location.href = 'index.html';
+            } catch (err) {
+                alert(err.message || '通信エラーが発生しました。');
+            } finally {
+                $btn.prop('disabled', false).text('出品');
+            }
         }
     });
 });

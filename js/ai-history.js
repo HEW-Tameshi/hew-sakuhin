@@ -1,6 +1,8 @@
-$(document).ready(function () {
-    // デモ用データです。実際のAI分析結果ではありません。
-    const historyItems = [
+$(document).ready(async function () {
+    const api = window.KokoroApi || null;
+
+    // デモ用データです（未ログイン時・取引履歴0件時のフォールバック）
+    let historyItems = [
         {
             id: 'demo-2026-12-14',
             date: '2026-12-14',
@@ -85,6 +87,7 @@ $(document).ready(function () {
             .attr('type', 'button')
             .addClass('detail-button')
             .attr('data-analysis-id', item.id)
+            .attr('data-matching-id', item.matchingId ? String(item.matchingId) : '')
             .text('分析結果を見る 〉');
         const $mascot = $('<img>')
             .addClass('history-goat')
@@ -192,6 +195,11 @@ $(document).ready(function () {
     });
 
     $historyList.on('click', '.detail-button', function () {
+        const matchingId = $(this).attr('data-matching-id');
+        if (matchingId) {
+            window.location.href = `review2.html?matching_id=${encodeURIComponent(matchingId)}`;
+            return;
+        }
         window.location.href = 'review2.html';
     });
 
@@ -243,6 +251,36 @@ $(document).ready(function () {
                 $goat.attr('src', baseSrc);
             }
         });
+    }
+
+    // ログイン中はバックエンドのマッチング履歴からAI分析対象一覧を取得
+    if (api && api.isLoggedIn()) {
+        try {
+            const matchings = await api.request('/api/purchases/matchings');
+            if (Array.isArray(matchings) && matchings.length > 0) {
+                historyItems = matchings.map(function (m) {
+                    const meta = api.emotionCodeToMeta(m.category_code);
+                    const dateStr = (m.created_at || '').slice(0, 10) || '2026-12-01';
+                    const contentSnippet = (m.content || '').length > 55
+                        ? m.content.slice(0, 55) + '…'
+                        : (m.content || '会話のAI分析結果を確認できます。');
+                    return {
+                        id: 'matching-' + m.matching_id,
+                        matchingId: m.matching_id,
+                        date: dateStr,
+                        title: m.title,
+                        summary: contentSnippet,
+                        emotion: meta.key,
+                        emotionLabel: meta.label,
+                        image: meta.image,
+                        demo: false,
+                    };
+                });
+                $('.demo-note').hide();
+            }
+        } catch (_err) {
+            // バックエンド未起動時はデモデータを維持
+        }
     }
 
     renderHistory('all');

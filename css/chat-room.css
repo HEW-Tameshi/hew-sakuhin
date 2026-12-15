@@ -497,3 +497,198 @@ button, a { -webkit-tap-highlight-color: transparent; }
   position: relative;
   z-index: 2;
 }
+
+/* 通話中ボタンの強調状態 */
+.call-button.is-calling {
+  color: #fff;
+  background: var(--pink-500);
+  border-color: var(--pink-600);
+}
+
+.call-button.is-calling:hover {
+  background: var(--pink-600);
+}
+
+/* 時間終了時：ヤギの吹き出し内に「延長しますか？ はい／いいえ」を表示 */
+.goat-notice.is-ended {
+  width: 224px;
+  pointer-events: auto;
+  animation: none;
+}
+
+.goat-notice.is-ended #chatGoatMessage {
+  display: none;
+}
+
+.goat-extend-prompt {
+  position: absolute;
+  top: 10%;
+  left: 8%;
+  width: 63%;
+  text-align: center;
+  transform: rotate(-3deg);
+}
+
+.goat-extend-prompt[hidden] {
+  display: none;
+}
+
+.goat-extend-prompt .goat-extend-text {
+  position: static;
+  width: 100%;
+  margin: 0 0 6px;
+  color: #5a4035;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: normal;
+  transform: none;
+}
+
+.goat-extend-actions {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.goat-extend-btn {
+  min-width: 44px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 150ms ease;
+}
+
+.goat-extend-btn--yes {
+  color: #fff;
+  background: var(--pink-500);
+  border: 1px solid var(--pink-600);
+}
+
+.goat-extend-btn--yes:hover {
+  background: var(--pink-600);
+}
+
+.goat-extend-btn--no {
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid #cfc5c5;
+}
+
+.goat-extend-btn--no:hover {
+  background: var(--pink-100);
+}
+
+/* 延長時間指定・延長同意オーバーレイ（既存の .call-dialog を踏襲） */
+.extend-presets {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.extend-preset-btn {
+  min-width: 68px;
+  padding: 8px 14px;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--pink-300);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 150ms ease;
+}
+
+.extend-preset-btn:hover,
+.extend-preset-btn.is-selected {
+  color: #fff;
+  background: var(--pink-500);
+  border-color: var(--pink-500);
+}
+
+.extend-input-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+  font-weight: 700;
+}
+
+.extend-input-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.extend-input-unit input {
+  width: 84px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid #cfc5c5;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.extend-summary {
+  margin-top: 18px;
+  padding: 14px 18px;
+  background: var(--pink-50);
+  border: 1px solid var(--pink-200);
+  border-radius: 14px;
+  text-align: left;
+}
+
+.extend-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.extend-summary-row strong {
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.extend-summary-row--total {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--pink-300);
+}
+
+.extend-summary-row--total strong {
+  color: var(--pink-600);
+  font-size: 1.2rem;
+}
+
+.extend-error {
+  margin: 12px 0 0;
+  color: var(--pink-600);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (max-height: 760px) {
+  .goat-notice.is-ended {
+    width: 204px;
+  }
+  .goat-extend-prompt .goat-extend-text {
+    font-size: 0.66rem;
+    margin-bottom: 4px;
+  }
+  .goat-extend-btn {
+    padding: 2px 7px;
+    font-size: 0.65rem;
+  }
+}

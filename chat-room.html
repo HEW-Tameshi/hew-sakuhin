@@ -69,6 +69,13 @@
       <div class="goat-notice" id="chatGoatNotice" data-minutes="5" role="status" aria-live="polite">
         <img id="chatGoatImg" src="./images/chat-goat.png" alt="残り時間を知らせるヤギ">
         <p id="chatGoatMessage">あと<span id="remainingMinutes">5</span>分です</p>
+        <div class="goat-extend-prompt" id="goatExtendPrompt" hidden>
+          <p class="goat-extend-text">時間終了しました！<br>延長しますか？</p>
+          <div class="goat-extend-actions">
+            <button type="button" class="goat-extend-btn goat-extend-btn--yes" id="extendYesBtn">はい</button>
+            <button type="button" class="goat-extend-btn goat-extend-btn--no" id="extendNoBtn">いいえ</button>
+          </div>
+        </div>
       </div>
     </main>
 
@@ -85,7 +92,77 @@
       </div>
     </dialog>
 
+    <!-- 出品側：延長時間指定オーバーレイ -->
+    <dialog class="call-dialog extend-dialog" id="extendRequestDialog">
+      <button class="dialog-close" id="closeExtendRequest" type="button" aria-label="閉じる">×</button>
+      <h2>延長時間を指定してください</h2>
+      <p>延長時間に応じて、チャット相手の消費ポイントが自動で計算されます。</p>
+
+      <div class="extend-presets" id="extendPresets">
+        <button type="button" class="extend-preset-btn" data-minutes="5">5分</button>
+        <button type="button" class="extend-preset-btn is-selected" data-minutes="10">10分</button>
+        <button type="button" class="extend-preset-btn" data-minutes="15">15分</button>
+        <button type="button" class="extend-preset-btn" data-minutes="30">30分</button>
+      </div>
+
+      <div class="extend-input-row">
+        <label for="extendMinutesInput">延長時間</label>
+        <div class="extend-input-unit">
+          <input type="number" id="extendMinutesInput" min="1" max="60" value="10">
+          <span>分</span>
+        </div>
+      </div>
+
+      <div class="extend-summary">
+        <div class="extend-summary-row">
+          <span>単価目安</span>
+          <strong id="extendUnitRate">10pt / 分</strong>
+        </div>
+        <div class="extend-summary-row extend-summary-row--total">
+          <span>消費ポイント</span>
+          <strong id="extendCalculatedPoint">100pt</strong>
+        </div>
+      </div>
+
+      <p class="extend-error" id="extendRequestError" hidden></p>
+
+      <div class="dialog-actions">
+        <button class="secondary-button" id="cancelExtendRequest" type="button">キャンセル</button>
+        <button class="primary-button" id="submitExtendRequest" type="button">延長を申請する</button>
+      </div>
+    </dialog>
+
+    <!-- チャット相手（購入者側）：延長同意オーバーレイ -->
+    <dialog class="call-dialog extend-dialog" id="extendConsentDialog">
+      <button class="dialog-close" id="closeExtendConsent" type="button" aria-label="閉じる">×</button>
+      <h2>延長に同意しますか？</h2>
+      <p id="extendConsentDesc">出品側から延長の申請が届いています。内容を確認して選択してください。</p>
+
+      <div class="extend-summary">
+        <div class="extend-summary-row">
+          <span>延長時間</span>
+          <strong id="consentMinutes">10分</strong>
+        </div>
+        <div class="extend-summary-row extend-summary-row--total">
+          <span>消費ポイント</span>
+          <strong id="consentPoint">100pt</strong>
+        </div>
+        <div class="extend-summary-row" id="consentBalanceRow">
+          <span>所持ポイント残高</span>
+          <strong id="consentBalanceText">--pt → --pt</strong>
+        </div>
+      </div>
+
+      <p class="extend-error" id="extendConsentError" hidden></p>
+
+      <div class="dialog-actions">
+        <button class="secondary-button" id="declineExtendBtn" type="button">辞退してAI分析へ</button>
+        <button class="primary-button" id="approveExtendBtn" type="button">同意して延長する</button>
+      </div>
+    </dialog>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./js/api.js"></script>
     <script src="./js/chat-room.js"></script>
   </body>
 </html>
