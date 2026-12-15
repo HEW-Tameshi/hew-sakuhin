@@ -227,3 +227,24 @@ $(document).ready(function () {
         location.href = 'chat-room.html';
     });
 });
+
+/* 通知の有無でポストを切り替える */
+function updateNotice(hasNotice) {
+
+    const mailbox = document.getElementById("notice-mailbox");
+    const notice = document.querySelector(".notice");
+
+    if (!mailbox || !notice) return;
+
+    if (hasNotice) {
+        mailbox.src = "images/correio-full.png";
+        notice.classList.add("has-notice");
+    } else {
+        mailbox.src = "images/correio.png";
+        notice.classList.remove("has-notice");
+    }
+
+}
+
+/* 動作確認 */
+updateNotice(false);//trueにすると通知あり、falseにすると通知なし

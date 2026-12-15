@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 
 <html lang="ja">
-
     <head>
 
     <meta charset="utf-8">
@@ -12,9 +11,10 @@
     <link rel="stylesheet" type="text/css" href="css/reset.css">
     <link rel="stylesheet" type="text/css" href="css/profile.css">
     <link rel="stylesheet" type="text/css" href="css/site-header.css">
+    <link rel="stylesheet" href="css/cursor-heart.css">
+    <script src="js/cursor-heart.js" defer></script>
 
     </head>
-
     <body>
         <!-- ヘッダー -->
         <header>
@@ -52,31 +52,30 @@
 
             <!-- メニュー -->
             <section class="menu">
-                <button class="menu-button"
-                    onclick="location.href='listing-history.html'">
+                <button type="button" class="menu-button"
+                        data-heart-button data-heart-href="listing-history.html">
                     <span>出品履歴</span>
                     <span class="arrow">▶</span>
                 </button>
 
-                <button class="menu-button"
-                    onclick="location.href='purchase-history.html'">
+                <button type="button" class="menu-button"
+                        data-heart-button data-heart-href="purchase-history.html">
                     <span>購入履歴</span>
                     <span class="arrow">▶</span>
                 </button>
 
-                <button class="menu-button"
-                    onclick="location.href='ai-analysis.html'">
+                <button type="button" class="menu-button"
+                        data-heart-button data-heart-href="ai-analysis.html">
                     <span>AI分析</span>
                     <span class="arrow">▶</span>
                 </button>
 
-                <button class="menu-button"
-                    onclick="location.href='settings.html'">
+                <button type="button" class="menu-button"
+                        data-heart-button data-heart-href="settings.html">
                     <span>設定</span>
                     <span class="arrow">▶</span>
                 </button>
             </section>
-
             <!-- ナビ -->
             <nav class="bottommenu">
                 <a href="index.html">

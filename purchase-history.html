@@ -1,351 +1,353 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>購入履歴｜こころのめぇ～る便</title>
-  <link rel="stylesheet" href="css/reset.css">
-  <link rel="stylesheet" href="css/purchase-history.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>購入履歴｜こころのめぇ～る便</title>
+    <link rel="stylesheet" href="css/reset.css">
+    <link rel="stylesheet" href="css/purchase-history.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="back-button" href="profile.html" aria-label="プロフィールに戻る">‹</a>
-    <div id="logo">こころのめぇ～る便</div><div></div>
-  </header>
-  <main class="purchase-page">
-   <section class="page-heading">
-    <div aria-hidden="true" class="heading-icon">
-     ✉️
+
+<header>
+    <div class="logo">
+        こころのめぇ～る便
     </div>
-    <div>
-     <p class="eyebrow">
-      MY LETTER BOX
-     </p>
-     <h1>
-      購入したお手紙
-     </h1>
-     <p class="heading-description">
-      あなたが受け取った、こころの記録。
-     </p>
+</header>
+
+<main class="purchase-page">
+
+    <!-- 購入履歴のまとめ -->
+    <section class="summary-card">
+
+        <div class="summary-stamp">POSTAL<br>MY BOX</div>
+
+        <div class="summary-main">
+            <div class="summary-mascot">
+                <img src="images/goat-letter.png" alt="">
+            </div>
+
+            <div class="summary-copy">
+                <span class="summary-label">YOUR LETTER BOX</span>
+                <p>これまでに受け取ったお手紙</p>
+
+                <div class="summary-number">
+                    <strong id="purchase-count">3</strong>
+                    <small>通</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="summary-total">
+            <p>使用ポイント</p>
+            <div class="total-number">
+                <strong id="points-total">265</strong>
+                <small>pt</small>
+            </div>
+        </div>
+
+        <div class="summary-bottom">
+            ✉ あなたの大切なお手紙の記録
+        </div>
+
+    </section>
+
+    <!-- 履歴の見出し -->
+    <div class="history-heading">
+        <h2>お手紙の記録</h2>
+        <span>新しい順</span>
     </div>
-   </section>
-   <section aria-label="購入履歴のまとめ" class="summary-card">
-    <div aria-hidden="true" class="summary-mascot">
-     🐐
+
+    <!-- 絞り込み -->
+    <div class="filter-tabs" aria-label="取引状況で絞り込む">
+        <button class="filter-button active" data-filter="all">すべて</button>
+        <button class="filter-button" data-filter="waiting">お返事待ち</button>
+        <button class="filter-button" data-filter="chatting">お話し中</button>
+        <button class="filter-button" data-filter="done">取引完了</button>
     </div>
-    <div class="summary-copy">
-     <p>
-      これまでに受け取ったお手紙
-     </p>
-     <strong>
-      <span id="purchase-count">
-       3
-      </span>
-      <small>
-       通
-      </small>
-     </strong>
-    </div>
-    <div class="summary-total">
-     <p>
-      使用ポイント
-     </p>
-     <strong>
-      <span id="points-total">
-       265
-      </span>
-      <small>
-       pt
-      </small>
-     </strong>
-    </div>
-   </section>
-   <div class="history-heading">
-    <h2>
-     <span aria-hidden="true">
-      💌
-     </span>
-     お手紙の記録
-    </h2>
-    <span>
-     新しい順
-    </span>
-   </div>
-   <div aria-label="取引状況で絞り込む" class="filter-tabs">
-    <button class="filter-button active" data-filter="all">
-     すべて
-    </button>
-    <button class="filter-button" data-filter="waiting">
-     お返事待ち
-    </button>
-    <button class="filter-button" data-filter="chatting">
-     お話し中
-    </button>
-    <button class="filter-button" data-filter="done">
-     取引完了
-    </button>
-   </div>
-   <section aria-live="polite" class="purchase-list" id="purchase-list">
-    <article class="purchase-card" data-points="60" data-status="done">
-     <div aria-hidden="true" class="letter-seal seal-peach">
-      <span>
-       ♡
-      </span>
-     </div>
-     <div class="letter-content">
-      <div class="letter-topline">
-       <span class="category category-fun">
-        趣味・よろこび
-       </span>
-       <span class="status status-done">
-        取引完了
-       </span>
-      </div>
-      <h3>
-       最近ハマっていることを話したい！
-      </h3>
-      <p class="description">
-       最近すごくハマっている趣味があります！誰かと楽しく話したいです。
-      </p>
-      <div class="letter-bottom">
-       <div class="letter-info">
-        <strong>
-         60 pt
-        </strong>
-        <span>
-         ／15分
-        </span>
-       </div>
-       <span class="purchase-date">
-        購入日：2026/10/20
-       </span>
-      </div>
-      <button class="detail-button" data-date="2026/10/20" data-description="最近すごくハマっている趣味があります！誰かと楽しく話したいです。" data-name="最近ハマっていることを話したい！" data-points="60 pt" data-status="取引完了">
-       お手紙を確認する
-       <span>
-        ›
-       </span>
-      </button>
-     </div>
-     <div aria-hidden="true" class="goat">
-      🐐
-      <span>
-       💌
-      </span>
-     </div>
-    </article>
-    <article class="purchase-card" data-points="120" data-status="chatting">
-     <div aria-hidden="true" class="letter-seal seal-lilac">
-      <span>
-       ✉
-      </span>
-     </div>
-     <div class="letter-content">
-      <div class="letter-topline">
-       <span class="category category-worry">
-        悩み・相談
-       </span>
-       <span class="status status-chatting">
-        お話し中
-       </span>
-      </div>
-      <h3>
-       学校が忙しいけど、少し相談したい…
-      </h3>
-      <p class="description">
-       学校でいろいろ忙しくて、これからのことを誰かに聞いてほしいです。
-      </p>
-      <div class="letter-bottom">
-       <div class="letter-info">
-        <strong>
-         120 pt
-        </strong>
-        <span>
-         ／20分
-        </span>
-       </div>
-       <span class="purchase-date">
-        購入日：2026/10/18
-       </span>
-      </div>
-      <button class="detail-button" data-date="2026/10/18" data-description="学校でいろいろ忙しくて、これからのことを誰かに聞いてほしいです。" data-name="学校が忙しいけど、少し相談したい…" data-points="120 pt" data-status="お話し中">
-       お手紙を確認する
-       <span>
-        ›
-       </span>
-      </button>
-     </div>
-     <div aria-hidden="true" class="goat">
-      🐐
-      <span>
-       💗
-      </span>
-     </div>
-    </article>
-    <article class="purchase-card" data-points="85" data-status="waiting">
-     <div aria-hidden="true" class="letter-seal seal-blue">
-      <span>
-       ♡
-      </span>
-     </div>
-     <div class="letter-content">
-      <div class="letter-topline">
-       <span class="category category-stress">
-        愚痴・ストレス
-       </span>
-       <span class="status status-waiting">
-        お返事待ち
-       </span>
-      </div>
-      <h3>
-       今日はちょっと愚痴を聞いてほしい
-      </h3>
-      <p class="description">
-       今日はいろいろあって疲れちゃいました。少しだけ話を聞いてほしいです。
-      </p>
-      <div class="letter-bottom">
-       <div class="letter-info">
-        <strong>
-         85 pt
-        </strong>
-        <span>
-         ／15分
-        </span>
-       </div>
-       <span class="purchase-date">
-        購入日：2026/10/15
-       </span>
-      </div>
-      <button class="detail-button" data-date="2026/10/15" data-description="今日はいろいろあって疲れちゃいました。少しだけ話を聞いてほしいです。" data-name="今日はちょっと愚痴を聞いてほしい" data-points="85 pt" data-status="お返事待ち">
-       お手紙を確認する
-       <span>
-        ›
-       </span>
-      </button>
-     </div>
-     <div aria-hidden="true" class="goat">
-      🐐
-      <span>
-       💌
-      </span>
-     </div>
-    </article>
-   </section>
-   <p class="empty-message" hidden="" id="empty-message">
-    このお手紙はまだないみたい。
-    <br/>
-    ほかのお手紙ものぞいてみよう ♡
-   </p>
-  </main>
-  <nav aria-label="メインメニュー" class="bottommenu">
-   <a href="index.html">
-    <img alt="" src="images/home.png"/>
-    <span>
-     ホーム
-    </span>
-   </a>
-   <a href="ai-analysis.html">
-    <img alt="" src="images/ai.png"/>
-    <span>
-     AI分析
-    </span>
-   </a>
-   <a href="chat.html">
-    <img alt="" src="images/chat.png"/>
-    <span>
-     チャット
-    </span>
-   </a>
-   <a href="post.html">
-    <img alt="" src="images/post.png"/>
-    <span>
-     出品
-    </span>
-   </a>
+
+    <!-- お手紙一覧 -->
+    <section class="purchase-list" id="purchase-list" aria-live="polite">
+
+        <!-- 1通目 -->
+        <article class="purchase-card" data-points="60" data-status="done">
+
+            <div class="envelope-top">
+                <span>LETTER No.001</span>
+                <span class="postmark">POSTAL</span>
+            </div>
+
+            <div class="letter-inner">
+
+                <div class="letter-seal seal-peach">♡</div>
+
+                <div class="letter-content">
+
+                    <div class="letter-topline">
+                        <span class="category category-fun">趣味・よろこび</span>
+                        <span class="status status-done">取引完了</span>
+                    </div>
+
+                    <h3>最近ハマっていることを話したい！</h3>
+
+                    <p class="description">
+                        最近すごくハマっている趣味があります！誰かと楽しく話したいです。
+                    </p>
+
+                    <div class="letter-bottom">
+                        <div class="letter-info">
+                            <strong>60 pt</strong>
+                            <span>／15分</span>
+                        </div>
+                        <span class="purchase-date">購入日：2026/10/20</span>
+                    </div>
+
+                    <button class="detail-button"
+                        data-date="2026/10/20"
+                        data-description="最近すごくハマっている趣味があります！誰かと楽しく話したいです。"
+                        data-name="最近ハマっていることを話したい！"
+                        data-points="60 pt"
+                        data-status="取引完了">
+                        お手紙を開く <span>›</span>
+                    </button>
+
+                </div>
+            </div>
+
+            <div class="envelope-bottom">♡ WITH LOVE ♡</div>
+
+        </article>
+
+        <!-- 2通目 -->
+        <article class="purchase-card" data-points="120" data-status="chatting">
+
+            <div class="envelope-top">
+                <span>LETTER No.002</span>
+                <span class="postmark">POSTAL</span>
+            </div>
+
+            <div class="letter-inner">
+
+                <div class="letter-seal seal-lilac">✉</div>
+
+                <div class="letter-content">
+
+                    <div class="letter-topline">
+                        <span class="category category-worry">悩み・相談</span>
+                        <span class="status status-chatting">お話し中</span>
+                    </div>
+
+                    <h3>学校が忙しいけど、少し相談したい…</h3>
+
+                    <p class="description">
+                        学校でいろいろ忙しくて、これからのことを誰かに聞いてほしいです。
+                    </p>
+
+                    <div class="letter-bottom">
+                        <div class="letter-info">
+                            <strong>120 pt</strong>
+                            <span>／20分</span>
+                        </div>
+                        <span class="purchase-date">購入日：2026/10/18</span>
+                    </div>
+
+                    <button class="detail-button"
+                        data-date="2026/10/18"
+                        data-description="学校でいろいろ忙しくて、これからのことを誰かに聞いてほしいです。"
+                        data-name="学校が忙しいけど、少し相談したい…"
+                        data-points="120 pt"
+                        data-status="お話し中">
+                        お手紙を開く <span>›</span>
+                    </button>
+
+                </div>
+            </div>
+
+            <div class="envelope-bottom">♡ WITH LOVE ♡</div>
+
+        </article>
+
+        <!-- 3通目 -->
+        <article class="purchase-card" data-points="85" data-status="waiting">
+
+            <div class="envelope-top">
+                <span>LETTER No.003</span>
+                <span class="postmark">POSTAL</span>
+            </div>
+
+            <div class="letter-inner">
+
+                <div class="letter-seal seal-blue">♡</div>
+
+                <div class="letter-content">
+
+                    <div class="letter-topline">
+                        <span class="category category-stress">愚痴・ストレス</span>
+                        <span class="status status-waiting">お返事待ち</span>
+                    </div>
+
+                    <h3>今日はちょっと愚痴を聞いてほしい</h3>
+
+                    <p class="description">
+                        今日はいろいろあって疲れちゃいました。少しだけ話を聞いてほしいです。
+                    </p>
+
+                    <div class="letter-bottom">
+                        <div class="letter-info">
+                            <strong>85 pt</strong>
+                            <span>／15分</span>
+                        </div>
+                        <span class="purchase-date">購入日：2026/10/15</span>
+                    </div>
+
+                    <button class="detail-button"
+                        data-date="2026/10/15"
+                        data-description="今日はいろいろあって疲れちゃいました。少しだけ話を聞いてほしいです。"
+                        data-name="今日はちょっと愚痴を聞いてほしい"
+                        data-points="85 pt"
+                        data-status="お返事待ち">
+                        お手紙を開く <span>›</span>
+                    </button>
+
+                </div>
+            </div>
+
+            <div class="envelope-bottom">♡ WITH LOVE ♡</div>
+
+        </article>
+
+    </section>
+
+    <p class="empty-message" hidden id="empty-message">
+        このお手紙はまだないみたい。<br>
+        ほかのお手紙ものぞいてみよう ♡
+    </p>
+
+</main>
+
+<!-- 下部メニュー -->
+<nav class="bottommenu">
+      <a href="index.html">
+          <img src="images/home.png" alt="ホーム">
+          <span>ホーム</span>
+      </a>
+      <a href="review1.html">
+
+          <img src="images/ai.png" alt="AI分析">
+          <span>AI分析</span>
+      </a>
+      <a href="#">
+          <img src="images/chat.png" alt="チャット">
+          <span>チャット</span>
+      </a>
+      <a href="post.html">
+          <img src="images/post.png" alt="出品">
+          <span>出品</span>
+       </a>
   </nav>
-  <dialog class="detail-dialog" id="detail-dialog">
-   <button aria-label="閉じる" class="dialog-close" id="dialog-close">
-    ×
-   </button>
-   <div aria-hidden="true" class="dialog-envelope">
-    💌
-   </div>
-   <p class="dialog-eyebrow">
-    YOUR LETTER
-   </p>
-   <h2 id="dialog-name">
-    お手紙のタイトル
-   </h2>
-   <p class="dialog-description" id="dialog-description">
-   </p>
-   <div class="dialog-info">
-    <p>
-     <span>
-      購入日
-     </span>
-     <strong id="dialog-date">
-     </strong>
-    </p>
-    <p>
-     <span>
-      使用ポイント
-     </span>
-     <strong id="dialog-points">
-     </strong>
-    </p>
-    <p>
-     <span>
-      取引状況
-     </span>
-     <strong id="dialog-status">
-     </strong>
-    </p>
-   </div>
-   <button class="close-button" id="dialog-done">
-    お手紙を閉じる
-   </button>
-  </dialog>
-  <script>
-   const filterButtons = document.querySelectorAll('.filter-button');
-    const cards = document.querySelectorAll('.purchase-card');
-    const emptyMessage = document.getElementById('empty-message');
-    const dialog = document.getElementById('detail-dialog');
 
-    // サンプルカードから件数と使用ポイント合計を表示
-    document.getElementById('purchase-count').textContent = cards.length;
-    const totalPoints = [...cards].reduce((sum, card) => sum + Number(card.dataset.points), 0);
-    document.getElementById('points-total').textContent = totalPoints;
+<!-- お手紙の詳細 -->
+<dialog class="detail-dialog" id="detail-dialog">
 
-    filterButtons.forEach(button => {
-      button.addEventListener('click', () => {
+    <button class="dialog-close" id="dialog-close" aria-label="閉じる">×</button>
+
+    <div class="dialog-envelope">
+      <img src="images/letter-icon.png" alt="YOUR LETTER">
+  </div>
+
+    <p class="dialog-eyebrow">YOUR LETTER</p>
+
+    <h2 id="dialog-name">お手紙のタイトル</h2>
+
+    <p class="dialog-description" id="dialog-description"></p>
+
+    <div class="dialog-info">
+        <p>
+            <span>購入日</span>
+            <strong id="dialog-date"></strong>
+        </p>
+        <p>
+            <span>使用ポイント</span>
+            <strong id="dialog-points"></strong>
+        </p>
+        <p>
+            <span>取引状況</span>
+            <strong id="dialog-status"></strong>
+        </p>
+    </div>
+
+    <button class="close-button" id="dialog-done">
+        お手紙を閉じる
+    </button>
+
+</dialog>
+
+<script>
+const filterButtons = document.querySelectorAll('.filter-button');
+const cards = document.querySelectorAll('.purchase-card');
+const emptyMessage = document.getElementById('empty-message');
+const dialog = document.getElementById('detail-dialog');
+
+// 購入件数とポイントの合計
+document.getElementById('purchase-count').textContent = cards.length;
+
+const totalPoints = [...cards].reduce((sum, card) => {
+    return sum + Number(card.dataset.points);
+}, 0);
+
+document.getElementById('points-total').textContent = totalPoints;
+
+// 絞り込み
+filterButtons.forEach(button => {
+    button.addEventListener('click', () => {
+
         filterButtons.forEach(item => item.classList.remove('active'));
         button.classList.add('active');
-        let visibleCount = 0;
-        cards.forEach(card => {
-          const visible = button.dataset.filter === 'all' || card.dataset.status === button.dataset.filter;
-          card.hidden = !visible;
-          if (visible) visibleCount++;
-        });
-        emptyMessage.hidden = visibleCount !== 0;
-      });
-    });
 
-    document.querySelectorAll('.detail-button').forEach(button => {
-      button.addEventListener('click', () => {
+        let visibleCount = 0;
+
+        cards.forEach(card => {
+            const visible =
+                button.dataset.filter === 'all' ||
+                card.dataset.status === button.dataset.filter;
+
+            card.hidden = !visible;
+
+            if (visible) visibleCount++;
+        });
+
+        emptyMessage.hidden = visibleCount !== 0;
+    });
+});
+
+// お手紙を開く
+document.querySelectorAll('.detail-button').forEach(button => {
+    button.addEventListener('click', () => {
+
         document.getElementById('dialog-name').textContent = button.dataset.name;
         document.getElementById('dialog-date').textContent = button.dataset.date;
         document.getElementById('dialog-points').textContent = button.dataset.points;
         document.getElementById('dialog-status').textContent = button.dataset.status;
         document.getElementById('dialog-description').textContent = button.dataset.description;
-        dialog.showModal();
-      });
-    });
 
-    document.getElementById('dialog-close').addEventListener('click', () => dialog.close());
-    document.getElementById('dialog-done').addEventListener('click', () => dialog.close());
-    dialog.addEventListener('click', event => {
-      if (event.target === dialog) dialog.close();
+        dialog.showModal();
     });
-  </script>
- </body>
+});
+
+// 閉じる
+document.getElementById('dialog-close').addEventListener('click', () => {
+    dialog.close();
+});
+
+document.getElementById('dialog-done').addEventListener('click', () => {
+    dialog.close();
+});
+
+dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+});
+</script>
+
+</body>
 </html>

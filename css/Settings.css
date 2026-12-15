@@ -11,6 +11,9 @@ header {
     display:flex;
     align-items:center;
     justify-content:center;
+    font-size: 25px;
+    font-weight: bold;
+    text-align: center;
 }
 
 /* ページ見出し */
@@ -19,7 +22,7 @@ header {
     align-items: center;
     gap: 18px;
     padding-bottom: 24px;
-    margin-bottom: 8px;
+    margin:50px 70px 8px 70px;
     border-bottom: 1px dashed #e8bfc5;
 }
 
@@ -59,7 +62,7 @@ h1 {
 
 /* 各設定ブロック */
 .settings-section {
-    margin-top: 25px;
+    margin: 50px 70px 30px 70px;
 }
 
 .settings-section h2 {

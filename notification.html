@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>お知らせ｜こころのめぇ～る便</title>
+
+    <link rel="stylesheet" href="css/reset.css">
+    <link rel="stylesheet" href="css/site-header.css">
+    <link rel="stylesheet" href="css/notification.css">
+    <link rel="stylesheet" href="css/pointgoat.css">
+</head>
+
+<body>
+
+    <!-- ヘッダー -->
+
+    <header>
+        <div class="logo">
+            こころのめぇ～る便
+        </div>
+    </header>
+
+
+    <!-- 通知ページ -->
+
+    <main class="notification-page">
+
+        <!-- ページタイトル -->
+
+        <section class="notification-heading">
+            <div>
+                <p class="notification-label">YOUR MAILBOX</p>
+                <h1>お知らせ</h1>
+                <p class="notification-subtitle">
+                    あなたに届いた大切なお知らせです。
+                </p>
+            </div>
+
+            <img src="images/goat-letter.png" alt="お手紙を持ったヤギ">
+        </section>
+
+
+        <!-- 通知のまとめ -->
+
+        <section class="notification-summary">
+
+            <div class="summary-icon">✉</div>
+
+            <div>
+                <p>届いているお知らせ</p>
+                <strong id="notification-count">3</strong>
+                <span>件</span>
+            </div>
+
+            <div class="unread-count">
+                <span>未読</span>
+                <strong id="unread-count">2</strong>
+            </div>
+
+        </section>
+
+
+        <!-- 通知一覧 -->
+
+        <section class="notification-section">
+
+            <div class="notification-title">
+                <h2>届いたお手紙</h2>
+
+                <button id="read-all" type="button">
+                    すべて既読にする
+                </button>
+            </div>
+
+
+            <!-- 絞り込み -->
+
+            <div class="notification-tabs">
+
+                <button class="notification-tab active"
+                    data-filter="all" type="button">
+                    すべて
+                </button>
+
+                <button class="notification-tab"
+                    data-filter="unread" type="button">
+                    未読
+                </button>
+
+                <button class="notification-tab"
+                    data-filter="read" type="button">
+                    既読
+                </button>
+
+            </div>
+
+
+            <!-- 通知カード -->
+
+            <div class="notification-list" id="notification-list">
+
+                <article class="notification-card unread"
+                    data-id="1" data-type="letter">
+
+                    <div class="notification-card-icon letter-icon">
+                        ✉
+                    </div>
+
+                    <div class="notification-content">
+
+                        <div class="notification-card-top">
+                            <span class="notification-category">
+                                お手紙
+                            </span>
+                            <span class="notification-new">NEW</span>
+                        </div>
+
+                        <h3>新しいお返事が届きました！</h3>
+
+                        <p>
+                            あなたのお手紙にお返事が届いています。
+                            さっそく確認してみましょう！
+                        </p>
+
+                        <span class="notification-time">
+                            2026/12/14 16:30
+                        </span>
+
+                    </div>
+
+                    <button class="delete-notification"
+                        type="button" aria-label="通知を削除">
+                        ×
+                    </button>
+
+                </article>
+
+
+                <article class="notification-card unread"
+                    data-id="2" data-type="point">
+
+                    <div class="notification-card-icon point-icon">
+                        ♡
+                    </div>
+
+                    <div class="notification-content">
+
+                        <div class="notification-card-top">
+                            <span class="notification-category">
+                                ポイント
+                            </span>
+                            <span class="notification-new">NEW</span>
+                        </div>
+
+                        <h3>ポイントを獲得しました！</h3>
+
+                        <p>
+                            お手紙の取引が完了しました。
+                            ポイントが追加されています。
+                        </p>
+
+                        <span class="notification-time">
+                            2026/12/14 14:20
+                        </span>
+
+                    </div>
+
+                    <button class="delete-notification"
+                        type="button" aria-label="通知を削除">
+                        ×
+                    </button>
+
+                </article>
+
+
+                <article class="notification-card"
+                    data-id="3" data-type="system">
+
+                    <div class="notification-card-icon system-icon">
+                        ♡
+                    </div>
+
+                    <div class="notification-content">
+
+                        <div class="notification-card-top">
+                            <span class="notification-category">
+                                お知らせ
+                            </span>
+                        </div>
+
+                        <h3>こころのめぇ～る便へようこそ！</h3>
+
+                        <p>
+                            こころのめぇ～る便をご利用いただき
+                            ありがとうございます。
+                        </p>
+
+                        <span class="notification-time">
+                            2026/12/13 10:00
+                        </span>
+
+                    </div>
+
+                    <button class="delete-notification"
+                        type="button" aria-label="通知を削除">
+                        ×
+                    </button>
+
+                </article>
+
+            </div>
+
+
+            <!-- 通知がない場合 -->
+
+            <div class="notification-empty" id="notification-empty" hidden>
+                <div>💌</div>
+                <h3>お手紙はまだ届いていません</h3>
+                <p>新しいお知らせが届くまでお待ちください。</p>
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <!-- 通知詳細ダイアログ -->
+
+    <dialog class="notification-dialog" id="notification-dialog">
+
+        <button class="dialog-close" id="dialog-close"
+            type="button">×</button>
+
+        <div class="dialog-envelope">
+            <img src="images/letter-icon.png" alt="ハート付きのお手紙">
+        </div>
+
+        <p class="dialog-label">YOUR NOTIFICATION</p>
+
+        <h2 id="dialog-title">通知タイトル</h2>
+
+        <p class="dialog-description" id="dialog-description">
+            通知の内容が表示されます。
+        </p>
+
+        <p class="dialog-time" id="dialog-time"></p>
+
+        <button class="dialog-close-button"
+            id="dialog-close-button" type="button">
+            お手紙を閉じる
+        </button>
+
+    </dialog>
+
+    <!-- 下部ナビゲーション -->
+
+    <nav class="bottommenu">
+
+        <a href="index.html">
+            <img src="images/home.png" alt="ホーム">
+            <span>ホーム</span>
+        </a>
+
+        <a href="review1.html">
+            <img src="images/ai.png" alt="AI分析">
+            <span>AI分析</span>
+        </a>
+
+        <a href="#">
+            <img src="images/chat.png" alt="チャット">
+            <span>チャット</span>
+        </a>
+
+        <a href="post.html">
+            <img src="images/post.png" alt="出品">
+            <span>出品</span>
+        </a>
+
+    </nav>
+
+
+    <!-- JavaScript -->
+
+    <script src="js/pointgoat.js"></script>
+    <script src="js/notification.js"></script>
+
+</body>
+</html>

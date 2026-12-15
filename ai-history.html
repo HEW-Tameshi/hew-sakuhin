@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI分析履歴 - こころのめぇ～る便</title>
+    <link rel="stylesheet" href="css/site-header.css">
+    <link rel="stylesheet" href="css/ai-history.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="site-logo">こころのめぇ～る便</div>
+    </header>
+
+    <main id="ai-history-page">
+        <section class="summary-card" aria-label="分析履歴のまとめ">
+            <div class="summary-main">
+                <div class="summary-mascot">
+                    <img src="images/goat-letter.png" alt="">
+                </div>
+                <div class="summary-copy">
+                    <span class="summary-label">MY EMOTION RECORD</span>
+                    <h1>AI分析履歴</h1>
+                    <p class="summary-description">これまでの気持ちを振り返る</p>
+                </div>
+            </div>
+            <div class="summary-total">
+                <p>分析回数</p>
+                <div class="summary-number">
+                    <strong id="analysis-count">0</strong>
+                    <small>回</small>
+                </div>
+            </div>
+            <div class="summary-bottom">あなたの気持ちを振り返る記録</div>
+        </section>
+
+        <div class="history-heading">
+            <h2>分析の記録</h2>
+            <span>新しい順</span>
+        </div>
+
+        <div class="filter-tabs" id="emotion-filter" aria-label="感情で絞り込む">
+            <button type="button" class="filter-button active" data-filter="all">すべて</button>
+            <button type="button" class="filter-button" data-filter="joy">喜</button>
+            <button type="button" class="filter-button" data-filter="fun">楽</button>
+            <button type="button" class="filter-button" data-filter="sad">悲</button>
+            <button type="button" class="filter-button" data-filter="angry">怒</button>
+        </div>
+
+        <section id="history-list" class="history-list" aria-live="polite"></section>
+        <p id="history-empty" class="empty-message" role="status" hidden>
+            該当する分析履歴がありません。
+        </p>
+        <p class="demo-note">※以下はデモ用の履歴です。実際のAI分析結果ではありません。</p>
+    </main>
+
+    <nav class="bottommenu">
+        <a href="index.html">
+            <img src="images/home.png" alt="ホーム">
+            <span>ホーム</span>
+        </a>
+        <a href="ai-history.html" aria-current="page">
+            <img src="images/ai.png" alt="AI分析">
+            <span>AI分析</span>
+        </a>
+        <a href="#">
+            <img src="images/chat.png" alt="チャット">
+            <span>チャット</span>
+        </a>
+        <a href="post.html">
+            <img src="images/post.png" alt="出品">
+            <span>出品</span>
+        </a>
+    </nav>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="js/ai-history.js"></script>
+</body>
+</html>
