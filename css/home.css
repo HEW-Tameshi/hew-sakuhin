@@ -120,25 +120,94 @@ header {
 }
 
 /* 通知 */
+/* 通知ポスト */
 .notice {
-    width: 65px;
+    position: relative;
+    display: block;
+    width: 55px;
     height: 65px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     cursor: pointer;
 }
 
 .notice img {
-    width: 65px;
-    height: 65px;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
-    transition: transform 0.2s;
+    display: block;
 }
 
-.notice:hover img {
-    transform: scale(1.07);
+/* ポストから出ているお手紙 */
+.notice-letter {
+    position: absolute;
+    top: 8px;
+    left: 15px;
+    width: 23px;
+    height: 17px;
+    background-color: #fff8fa;
+    border: 1px solid #d995a9;
+    border-radius: 3px;
+    transform: rotate(-8deg);
+    z-index: 2;
+}
+
+/* お手紙の折り目 */
+.notice-letter span {
+    position: absolute;
+    top: -1px;
+    left: 3px;
+    width: 15px;
+    height: 15px;
+    border-right: 1px solid #d995a9;
+    border-bottom: 1px solid #d995a9;
+    transform: rotate(45deg) scale(0.7);
+}
+
+/* 通知があるときのお手紙 */
+.has-notice .notice-letter {
+    animation: letter-swing 1.5s ease-in-out infinite;
+}
+
+/* お手紙のゆらゆらアニメーション */
+.notice {
+    display: block;
+    width: 55px;
+    height: 65px;
+    cursor: pointer;
+}
+
+.notice img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* 通知があるときのポスト*/
+.notice.has-notice {
+    width: 75px;
+    height: 85px;
+}
+
+/* 通知があるときの揺れ */
+.notice.has-notice img {
+    animation: mailbox-shake 0.5s ease-in-out infinite;
+    transform-origin: center bottom;
+}
+
+
+
+
+@keyframes mailbox-shake {
+    0%, 100% {
+        transform: rotate(0deg);
+    }
+
+    25%, 75% {
+        transform: rotate(-5deg);
+    }
+
+    50% {
+        transform: rotate(5deg);
+    }
 }
 
 /* 新着・速達 */
@@ -1007,16 +1076,6 @@ header {
     }
 
     .user img {
-        width: 46px;
-        height: 46px;
-    }
-
-    .notice {
-        width: 46px;
-        height: 46px;
-    }
-
-    .notice img {
         width: 46px;
         height: 46px;
     }
