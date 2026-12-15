@@ -358,11 +358,8 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | :--- | :--- | :--- |
 | `JWT_EXPIRE_MINUTES` | `30` | JWT アクセストークンの有効期限（分） |
 | `GOOGLE_CLIENT_ID` | 空欄 | Google ログイン/登録を使う場合の Google OAuth クライアントID |
-| `AI_PROVIDER` | `gemini` | AI感情分析の既定プロバイダー（`gemini` または `openai`） |
 | `GEMINI_API_KEY` | 空欄 | Gemini API で AI 分析を行う場合の API キー |
 | `GEMINI_MODEL` | `gemini-4-hydrogen` | 使用する Gemini モデル名 |
-| `OPENAI_API_KEY` | 空欄 | OpenAI API で AI 分析を行う場合の API キー |
-| `OPENAI_MODEL` | `gpt-4o-mini` | 使用する OpenAI モデル名 |
 | `AI_ANALYSIS_ENABLED` | `true` | `false` にすると AI 分析 API を緊急停止できるスイッチ |
 | `AI_FREE_DAILY_LIMIT` / `AI_SUB_DAILY_LIMIT` | `3` / `30` | 無料会員／プレミアムサブスク会員の1日あたり AI 分析無料枠 |
 | `AI_SUB_EXTRA_POINT_COST` | `10` | サブスク会員が無料枠超過後に追加分析するときの消費ポイント |
