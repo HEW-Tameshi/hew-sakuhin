@@ -1,0 +1,22 @@
+# 環境変数・秘密情報（APIキー等）
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# テスト
+.pytest_cache/
+.coverage
+htmlcov/
+
+# アーカイブ・バックアップ
+*.zip
+
+# OS
+.DS_Store
+Thumbs.db

@@ -887,7 +887,11 @@
     }
   }
 
+  let usersRequestSeq = 0;
+
   async function loadUsers() {
+    // 連続入力時に古いレスポンスが後から届いて上書きしないよう、最新リクエストのみ描画する
+    const seq = ++usersRequestSeq;
     const params = new URLSearchParams();
     const q = el.userSearchInput.value.trim();
     if (q) params.set('q', q);
@@ -896,6 +900,7 @@
     params.set('sort', el.userSortSelect.value);
 
     const list = await apiRequest(`/api/admin/users?${params.toString()}`);
+    if (seq !== usersRequestSeq) return;
     state.users = list;
     renderUsersTable();
   }
@@ -1284,6 +1289,10 @@
 
   // ---------- 右スライド詳細ドロワー（案A） ----------
   async function openUserDrawer(userCode, keepOpen) {
+    if (state.drawerUserCode !== userCode) {
+      // 読み込み中に前ユーザーの処置ボタンを押せないよう消しておく
+      el.drawerActionButtons.innerHTML = '';
+    }
     state.drawerUserCode = userCode;
     if (!keepOpen) {
       el.drawerBackdrop.hidden = false;
@@ -1293,9 +1302,12 @@
 
     try {
       const detail = await apiRequest(`/api/admin/users/${encodeURIComponent(userCode)}`);
+      // 取得中に別ユーザーへ切り替わった／閉じられた場合は古い詳細を描画しない
+      if (state.drawerUserCode !== userCode) return;
       state.drawerUserDetail = detail;
       renderUserDrawer(detail);
     } catch (err) {
+      if (state.drawerUserCode !== userCode) return;
       showToast(err.message || 'ユーザー詳細の取得に失敗しました', 'error');
       closeDrawer();
     }
@@ -1640,7 +1652,12 @@
       '出品中件数',
       '登録日時',
     ];
-    const csvEscape = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    // 数式インジェクション対策：= + - @ タブ CR で始まる値は先頭に ' を付けて文字列扱いにする
+    const csvEscape = (v) => {
+      let s = String(v == null ? '' : v);
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
     const rows = state.users.map((u) => [
       u.user_code,
       u.nickname,
