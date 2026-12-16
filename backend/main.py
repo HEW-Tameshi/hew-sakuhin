@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.admin.router import router as admin_router
 from app.ai_analysis.router import router as ai_analysis_router
 from app.calls.router import router as calls_router
 from app.chats.router import router as chats_router
@@ -54,6 +55,7 @@ app.include_router(points_router)
 app.include_router(notifications_router)
 app.include_router(ranks_router)
 app.include_router(penalties_router)
+app.include_router(admin_router)
 
 # アップロード済みプロフィール画像等を /uploads 配下で静的配信する
 UPLOADS_DIR = Path(__file__).resolve().parent / "uploads"
