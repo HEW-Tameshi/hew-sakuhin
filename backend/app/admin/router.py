@@ -20,6 +20,9 @@ from app.admin.schemas import (
     AdminSummaryResponse,
     AdminSystemStatusResponse,
     AdminUserDetailResponse,
+    AdminUserSort,
+    AdminUserStatusFilter,
+    AdminUserSubscriptionFilter,
     AdminUserSummaryResponse,
 )
 from app.admin.service import (
@@ -80,9 +83,9 @@ def read_admin_ban_candidates(db: Session = Depends(get_db)):
 )
 def read_admin_users(
     q: str | None = Query(default=None, max_length=100),
-    status_filter: str = Query(default="all", alias="status"),
-    subscription: str = Query(default="all"),
-    sort: str = Query(default="trust_asc"),
+    status_filter: AdminUserStatusFilter = Query(default="all", alias="status"),
+    subscription: AdminUserSubscriptionFilter = Query(default="all"),
+    sort: AdminUserSort = Query(default="trust_asc"),
     db: Session = Depends(get_db),
 ):
     rows = list_admin_users(

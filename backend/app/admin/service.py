@@ -10,7 +10,12 @@ from datetime import datetime, timezone
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.admin.schemas import LETTER_STATUS_LABELS
+from app.admin.schemas import (
+    LETTER_STATUS_LABELS,
+    AdminUserSort,
+    AdminUserStatusFilter,
+    AdminUserSubscriptionFilter,
+)
 from app.ai_analysis.rate_limit import ai_rate_limiter
 from app.core.account_status import is_user_deleted
 from app.core.config import settings
@@ -42,6 +47,57 @@ def _is_penalty_currently_active(penalty: Penalty, now: datetime) -> bool:
     if penalty.end_at is not None and penalty.end_at <= now:
         return False
     return True
+
+
+def _compute_user_trust_status(
+    penalties: list[Penalty],
+    now: datetime,
+    deleted: bool,
+) -> dict:
+    """
+    1ユーザー分のペナルティ一覧から、品性値・制限状態・通報件数を算出する。
+    一覧（_build_all_user_summaries）と詳細（get_admin_user_detail）で判定を必ず一致させるための共通処理。
+    """
+    active_penalties = [p for p in penalties if _is_penalty_currently_active(p, now)]
+
+    total_deduction = sum(_extract_deduction_points(p) for p in active_penalties)
+    trust_score = max(
+        0, min(settings.trust_score_initial, settings.trust_score_initial - total_deduction)
+    )
+
+    is_banned = any(p.penalty_type == 4 for p in active_penalties)
+    is_feature_restricted = any(
+        p.penalty_type in FEATURE_BLOCKING_PENALTY_TYPES for p in active_penalties
+    )
+    is_ai_restricted = any(
+        p.penalty_type in AI_BLOCKING_PENALTY_TYPES for p in active_penalties
+    )
+    has_ban_review_pending = (not deleted) and (not is_banned) and any(
+        p.penalty_type == 5 for p in active_penalties
+    )
+    report_count = sum(1 for p in active_penalties if p.penalty_type == 1)
+
+    if deleted:
+        trust_level = "deleted"
+    else:
+        trust_level = _resolve_trust_level(
+            trust_score=trust_score,
+            is_banned=is_banned,
+            is_feature_restricted=is_feature_restricted,
+            is_ai_restricted=is_ai_restricted,
+            has_ban_review_pending=has_ban_review_pending,
+        )
+
+    return {
+        "trust_score": trust_score,
+        "trust_level": trust_level,
+        "is_ai_restricted": is_ai_restricted,
+        "is_feature_restricted": is_feature_restricted,
+        "is_banned": is_banned,
+        "has_ban_review_pending": has_ban_review_pending,
+        "is_deleted": deleted,
+        "report_count": report_count,
+    }
 
 
 def _serialize_penalty(penalty: Penalty, user_code: str, nickname: str) -> dict:
@@ -114,39 +170,11 @@ def _build_all_user_summaries(db: Session, now: datetime) -> list[dict]:
 
     summaries: list[dict] = []
     for user, profile, rank in user_rows:
-        deleted = is_user_deleted(user)
-        user_penalties = penalties_by_user.get(user.user_id, [])
-        active_penalties = [
-            p for p in user_penalties if _is_penalty_currently_active(p, now)
-        ]
-
-        total_deduction = sum(_extract_deduction_points(p) for p in active_penalties)
-        trust_score = max(
-            0, min(settings.trust_score_initial, settings.trust_score_initial - total_deduction)
+        trust_status = _compute_user_trust_status(
+            penalties=penalties_by_user.get(user.user_id, []),
+            now=now,
+            deleted=is_user_deleted(user),
         )
-
-        is_banned = any(p.penalty_type == 4 for p in active_penalties)
-        is_feature_restricted = any(
-            p.penalty_type in FEATURE_BLOCKING_PENALTY_TYPES for p in active_penalties
-        )
-        is_ai_restricted = any(
-            p.penalty_type in AI_BLOCKING_PENALTY_TYPES for p in active_penalties
-        )
-        has_ban_review_pending = (not deleted) and (not is_banned) and any(
-            p.penalty_type == 5 for p in active_penalties
-        )
-        report_count = sum(1 for p in active_penalties if p.penalty_type == 1)
-
-        if deleted:
-            trust_level = "deleted"
-        else:
-            trust_level = _resolve_trust_level(
-                trust_score=trust_score,
-                is_banned=is_banned,
-                is_feature_restricted=is_feature_restricted,
-                is_ai_restricted=is_ai_restricted,
-                has_ban_review_pending=has_ban_review_pending,
-            )
 
         summaries.append(
             {
@@ -156,14 +184,7 @@ def _build_all_user_summaries(db: Session, now: datetime) -> list[dict]:
                 "user_point": int(user.user_point or 0),
                 "rank_name": rank.rank_name if rank else None,
                 "has_active_subscription": user.user_id in active_sub_user_ids,
-                "trust_score": trust_score,
-                "trust_level": trust_level,
-                "is_ai_restricted": is_ai_restricted,
-                "is_feature_restricted": is_feature_restricted,
-                "is_banned": is_banned,
-                "has_ban_review_pending": has_ban_review_pending,
-                "is_deleted": deleted,
-                "report_count": report_count,
+                **trust_status,
                 "active_letter_count": int(active_letter_counts.get(user.user_id, 0)),
                 "created_at": user.created_at,
             }
@@ -225,9 +246,9 @@ def get_admin_summary(db: Session) -> dict:
 def list_admin_users(
     db: Session,
     q: str | None = None,
-    status_filter: str = "all",
-    subscription_filter: str = "all",
-    sort: str = "trust_asc",
+    status_filter: AdminUserStatusFilter = "all",
+    subscription_filter: AdminUserSubscriptionFilter = "all",
+    sort: AdminUserSort = "trust_asc",
 ) -> list[dict]:
     """全ユーザーを検索・絞り込み・並び替え付きで取得する。"""
     now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -294,33 +315,10 @@ def get_admin_user_detail(db: Session, target_user_code: str) -> dict | None:
             .order_by(Penalty.penalty_id.desc())
         ).all()
     )
-    active_penalties = [p for p in all_penalties if _is_penalty_currently_active(p, now)]
-    total_deduction = sum(_extract_deduction_points(p) for p in active_penalties)
-    trust_score = max(
-        0, min(settings.trust_score_initial, settings.trust_score_initial - total_deduction)
-    )
-    is_banned = any(p.penalty_type == 4 for p in active_penalties)
-    is_feature_restricted = any(
-        p.penalty_type in FEATURE_BLOCKING_PENALTY_TYPES for p in active_penalties
-    )
-    is_ai_restricted = any(
-        p.penalty_type in AI_BLOCKING_PENALTY_TYPES for p in active_penalties
-    )
-    has_ban_review_pending = (not deleted) and (not is_banned) and any(
-        p.penalty_type == 5 for p in active_penalties
-    )
-    report_count = sum(1 for p in active_penalties if p.penalty_type == 1)
-
-    trust_level = (
-        "deleted"
-        if deleted
-        else _resolve_trust_level(
-            trust_score=trust_score,
-            is_banned=is_banned,
-            is_feature_restricted=is_feature_restricted,
-            is_ai_restricted=is_ai_restricted,
-            has_ban_review_pending=has_ban_review_pending,
-        )
+    trust_status = _compute_user_trust_status(
+        penalties=all_penalties,
+        now=now,
+        deleted=deleted,
     )
 
     has_sub = (
@@ -373,14 +371,7 @@ def get_admin_user_detail(db: Session, target_user_code: str) -> dict | None:
         "user_point": int(user.user_point or 0),
         "rank_name": rank.rank_name if rank else None,
         "has_active_subscription": has_sub,
-        "trust_score": trust_score,
-        "trust_level": trust_level,
-        "is_ai_restricted": is_ai_restricted,
-        "is_feature_restricted": is_feature_restricted,
-        "is_banned": is_banned,
-        "has_ban_review_pending": has_ban_review_pending,
-        "is_deleted": deleted,
-        "report_count": report_count,
+        **trust_status,
         "active_letter_count": active_letter_count,
         "created_at": user.created_at,
         "introduction": profile.introduction if profile else None,

@@ -7,8 +7,23 @@
 """
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+# ユーザー一覧 GET /api/admin/users のクエリで受け付ける値（これ以外は 422）
+AdminUserStatusFilter = Literal[
+    "all",
+    "restricted",
+    "good",
+    "ai_restricted",
+    "feature_restricted",
+    "ban_review_pending",
+    "banned",
+    "deleted",
+]
+AdminUserSubscriptionFilter = Literal["all", "premium", "free"]
+AdminUserSort = Literal["trust_asc", "reports_desc", "points_desc", "newest"]
 
 LETTER_STATUS_LABELS: dict[int, str] = {
     1: "出品中",

@@ -228,3 +228,149 @@ def test_admin_console_full_workflow(client):
             assert on_res.json()["ai_analysis_enabled"] is True
         finally:
             settings.ai_analysis_enabled = orig_ai_enabled
+
+
+ADMIN_KEY = "secret-admin-key-test"
+ADMIN_HEADERS = {"X-Admin-Key": ADMIN_KEY}
+
+# 一覧と詳細で必ず一致すべき品性値・制限状態の項目
+TRUST_STATUS_FIELDS = (
+    "trust_score",
+    "trust_level",
+    "is_ai_restricted",
+    "is_feature_restricted",
+    "is_banned",
+    "has_ban_review_pending",
+    "is_deleted",
+    "report_count",
+)
+
+
+def _list_users(client, **params) -> list[dict]:
+    res = client.get("/api/admin/users", headers=ADMIN_HEADERS, params=params)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def test_admin_users_filters_sort_and_detail_consistency(client):
+    """
+    ユーザー一覧の状態・プラン絞り込み、並び替え、検索（大文字小文字無視）が正しく動作し、
+    一覧と詳細で品性値・制限状態の判定が一致すること
+    """
+    # 他テストのデータと混ざらないよう、この検証で作るユーザーだけが一致する共通タグで絞り込む
+    tag = f"lst{uuid.uuid4().hex[:6]}"
+    good = _register_and_login(client, f"{tag}good")
+    ai = _register_and_login(client, f"{tag}ai")
+    banned = _register_and_login(client, f"{tag}ban")
+    premium = _register_and_login(client, f"{tag}prem")
+    reporter = _register_and_login(client, "lstreporter")
+
+    # ai: ハラスメント通報（-30pt）で品性値70 → AI制限
+    rep = client.post(
+        "/api/penalties/reports",
+        headers=reporter["headers"],
+        json={
+            "target_user_code": ai["user_code"],
+            "category": "harassment",
+            "reason": "一覧絞り込みテスト用の通報",
+        },
+    )
+    assert rep.status_code == 201
+
+    # premium: サブスク加入
+    sub = client.post(
+        "/api/points/subscription",
+        headers=premium["headers"],
+        json={"payment_method": 1},
+    )
+    assert sub.status_code == 201
+
+    with patch.object(settings, "admin_api_key", ADMIN_KEY):
+        ban = client.post(
+            f"/api/admin/users/{banned['user_code']}/ban",
+            headers=ADMIN_HEADERS,
+            json={"reason": "一覧絞り込みテスト用のBAN"},
+        )
+        assert ban.status_code == 200
+
+        def codes(**params) -> set[str]:
+            return {u["user_code"] for u in _list_users(client, q=tag, **params)}
+
+        # 全件（検索のみ）
+        assert codes() == {
+            good["user_code"],
+            ai["user_code"],
+            banned["user_code"],
+            premium["user_code"],
+        }
+
+        # 状態絞り込み
+        assert codes(status="good") == {good["user_code"], premium["user_code"]}
+        assert codes(status="ai_restricted") == {ai["user_code"]}
+        assert codes(status="banned") == {banned["user_code"]}
+        assert codes(status="restricted") == {ai["user_code"], banned["user_code"]}
+        assert codes(status="deleted") == set()
+
+        # プラン絞り込み
+        assert codes(subscription="premium") == {premium["user_code"]}
+        assert codes(subscription="free") == {
+            good["user_code"],
+            ai["user_code"],
+            banned["user_code"],
+        }
+
+        # 状態とプランの組み合わせ
+        assert codes(status="good", subscription="free") == {good["user_code"]}
+
+        # 並び替え
+        trust_sorted = _list_users(client, q=tag, sort="trust_asc")
+        assert trust_sorted[0]["user_code"] == ai["user_code"]
+        scores = [u["trust_score"] for u in trust_sorted]
+        assert scores == sorted(scores)
+
+        reports_sorted = _list_users(client, q=tag, sort="reports_desc")
+        assert reports_sorted[0]["user_code"] == ai["user_code"]
+        assert reports_sorted[0]["report_count"] == 1
+
+        points_sorted = _list_users(client, q=tag, sort="points_desc")
+        assert points_sorted[0]["user_code"] == premium["user_code"]
+        points = [u["user_point"] for u in points_sorted]
+        assert points == sorted(points, reverse=True)
+
+        newest_sorted = _list_users(client, q=tag, sort="newest")
+        created = [u["created_at"] for u in newest_sorted]
+        assert created == sorted(created, reverse=True)
+
+        # 検索：メールアドレスを大文字で指定しても一致する
+        by_email = _list_users(client, q=premium["email"].upper())
+        assert [u["user_code"] for u in by_email] == [premium["user_code"]]
+
+        # 一覧と詳細で品性値・制限状態が一致する
+        for item in _list_users(client, q=tag):
+            detail_res = client.get(
+                f"/api/admin/users/{item['user_code']}", headers=ADMIN_HEADERS
+            )
+            assert detail_res.status_code == 200
+            detail = detail_res.json()
+            for field in TRUST_STATUS_FIELDS:
+                assert detail[field] == item[field], (item["user_code"], field)
+
+
+def test_admin_users_rejects_invalid_query_values(client):
+    """status / subscription / sort に想定外の値を渡すと 422 になること"""
+    with patch.object(settings, "admin_api_key", ADMIN_KEY):
+        for params in (
+            {"status": "unknown"},
+            {"subscription": "gold"},
+            {"sort": "name_asc"},
+        ):
+            res = client.get("/api/admin/users", headers=ADMIN_HEADERS, params=params)
+            assert res.status_code == 422, params
+
+        # 正しい値は受け付ける
+        ok = client.get(
+            "/api/admin/users",
+            headers=ADMIN_HEADERS,
+            params={"status": "restricted", "subscription": "premium", "sort": "newest"},
+        )
+        assert ok.status_code == 200
